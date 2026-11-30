@@ -9,9 +9,9 @@
 <h1 align="center">🛍️ SafiStore — Frontend</h1>
 
 <p align="center">
-  <strong>Modern Angular e-commerce frontend with a stunning dark-themed UI</strong>
+  <strong>Angular e-commerce frontend with a storefront, checkout flow and admin panel</strong>
   <br />
-  Fast · Reactive · Production-Ready
+  Angular 20 · Tailwind CSS · NSwag · Vercel
 </p>
 
 <p align="center">
@@ -40,7 +40,7 @@
 
 ## 🚀 Overview
 
-SafiStore Frontend is a **production-grade Angular application** delivering a premium e-commerce experience with a sleek dark-themed design system. Built with Angular 20 standalone components and Tailwind CSS.
+Angular storefront and admin panel for SafiStore, built with Angular 20 standalone components and Tailwind CSS. It consumes the [SafiStore-Backend-API](https://github.com/jodx19/SafiStore-Backend-API) through an NSwag-generated TypeScript client.
 
 ### Key Features
 
@@ -53,7 +53,6 @@ SafiStore Frontend is a **production-grade Angular application** delivering a pr
 | 📦 **Order Management** | Checkout flow, history, tracking |
 | ⭐ **Reviews** | Purchase-verified ratings and comments |
 | 👑 **Admin Panel** | Full CRUD management dashboard |
-| 📱 **Responsive** | Mobile-first adaptive layout |
 | ⚡ **Performance** | Lazy loading, Signals, debounced search |
 
 ---
@@ -269,7 +268,6 @@ npx serve -s dist
 - **Ahead-of-Time (AOT)**: Enabled by default in production
 - **Tree Shaking**: Dead code elimination
 - **Budget Checks**: Size budgets configured in `angular.json`
-- **Source Maps**: Disabled in production for security
 
 ---
 
@@ -293,8 +291,7 @@ The application is compatible with:
 }
 ```
 
-Set environment variable:
-- `NEXT_PUBLIC_API_URL` → `https://safis.runasp.net/api/v1`
+The API address is not read from a Vercel environment variable. It is compiled in from `src/environments/environment.prod.ts` (`apiUrl`), so edit that file to point at your own backend.
 
 ---
 
@@ -323,7 +320,6 @@ api-client.ts ← All components use this
 | **Lazy Loading** | All routes load on demand |
 | **Signals** | Lightweight state management over RxJS |
 | **Debounced Search** | 500ms debounce on product search |
-| **CDN** | Images and assets cached globally |
 | **Skeleton Loading** | Placeholder UI during data fetch |
 | **Preload Strategy** | `PreloadAllModules` for instant navigation |
 
@@ -331,19 +327,18 @@ api-client.ts ← All components use this
 
 ## 🛡 Security
 
-- **No Secrets in Client**: API keys are stored only in backend
+- **No secrets in the client**: the app only holds the API base URL
 - **JWT Interceptor**: Automatic token attachment and refresh
 - **Admin Guard**: Route-level protection for admin pages
 - **Input Validation**: Both template-driven and reactive forms
 - **Error Sanitization**: User-friendly error messages (no stack traces)
 - **XSS Protection**: Angular's built-in sanitization
-- **CORS**: Backend restricts origins to specific domains
 
 ---
 
 ## 📄 License
 
-This project is licensed under the MIT License.
+No license file is included in this repository yet.
 
 ---
 
