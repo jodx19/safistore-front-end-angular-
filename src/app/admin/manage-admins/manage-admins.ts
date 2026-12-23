@@ -1,116 +1,153 @@
-
-import { Component, OnInit } from "@angular/core";
-import { CommonModule } from "@angular/common";
-import { FormsModule } from "@angular/forms";
-import { HttpClient } from "@angular/common/http";
-import { AuthService } from "../../services/auth.service";
-import { Router } from "@angular/router";
-import { NotificationService } from "../../services/notification.service";
-import { AdminLayoutComponent } from "../admin-layout/admin-layout";
-import { environment } from "../../../environments/environment";
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { Subject, takeUntil } from 'rxjs';
+import { AuthService } from '../../services/auth.service';
+import { NotificationService } from '../../services/notification.service';
+import { AdminClient, UserDto } from '../../api-client/api-client';
+import { AdminLayoutComponent } from '../admin-layout/admin-layout';
 
 @Component({
-  selector: "app-manage-admins",
+  selector: 'app-manage-admins',
   standalone: true,
   imports: [CommonModule, FormsModule, AdminLayoutComponent],
-  templateUrl: "./manage-admins.html",
-  styleUrls: ["./manage-admins.css"],
+  templateUrl: './manage-admins.html',
+  styleUrls: ['./manage-admins.css'],
 })
-export class ManageAdminsComponent implements OnInit {
-  admins: any[] = [];
-
-  newAdmin = {
-    email: '',
-    firstName: '',
-    lastName: '',
-    password: '',
-  };
-
+export class ManageAdminsComponent implements OnInit, OnDestroy {
+  admins: UserDto[] = [];
+  newAdmin = { email: '', firstName: '', lastName: '', password: '' };
   showForm = false;
   loading = false;
-  error = "";
-  success = "";
+  saving = false;
+  removingId: number | null = null;
+  error = '';
+  success = '';
 
-  private apiUrl = `${environment.apiUrl}/Admin`;
+  private destroy$ = new Subject<void>();
 
   constructor(
     private authService: AuthService,
     private router: Router,
-    private http: HttpClient,
+    private adminClient: AdminClient,
     private notificationService: NotificationService
-  ) { }
+  ) {}
 
-  ngOnInit() {
+  ngOnInit(): void {
     if (!this.authService.isAdmin()) {
-      this.router.navigate(["/products"]);
+      this.router.navigate(['/products']);
+      return;
     }
     this.loadAdmins();
   }
 
-  loadAdmins() {
-    this.loading = true;
-    this.http.get<any>(`${this.apiUrl}/users`).subscribe({
-      next: (response) => {
-        const payload = response?.data;
-        this.admins = (payload?.users || []).filter((u: any) => u.role === 'Admin');
-        this.loading = false;
-      },
-      error: () => {
-        this.error = "Failed to load admins";
-        this.loading = false;
-      }
-    });
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
-  addNewAdmin() {
-    if (
-      !this.newAdmin.email ||
-      !this.newAdmin.password ||
-      !this.newAdmin.firstName
-    ) {
-      this.error = "Please fill in all fields";
+  private extractError(err: any, fallback: string): string {
+    const body = err?.error;
+    if (body?.error?.errors && typeof body.error.errors === 'object') {
+      const first = Object.values(body.error.errors)[0];
+      if (Array.isArray(first) && first.length) return String(first[0]);
+    }
+    return body?.error?.message || body?.message || body?.detail || fallback;
+  }
+
+  loadAdmins(): void {
+    this.loading = true;
+    this.error = '';
+    this.adminClient
+      .getUsers(1, 100)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: res => {
+          const users: UserDto[] = res?.data?.users ?? [];
+          this.admins = users.filter(u => (u.roles ?? []).some(r => r.toLowerCase() === 'admin'));
+          this.loading = false;
+        },
+        error: err => {
+          this.loading = false;
+          this.error = this.extractError(err, 'Failed to load administrators.');
+        },
+      });
+  }
+
+  toggleForm(): void {
+    this.showForm = !this.showForm;
+    this.error = '';
+    this.success = '';
+  }
+
+  addNewAdmin(): void {
+    if (this.saving) return;
+    const a = this.newAdmin;
+    if (!a.email.trim() || !a.password || !a.firstName.trim() || !a.lastName.trim()) {
+      this.error = 'Email, first name, last name and password are all required.';
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email.trim())) {
+      this.error = 'Please enter a valid email address.';
+      return;
+    }
+    if (a.password.length < 8) {
+      this.error = 'Password must be at least 8 characters long.';
       return;
     }
 
-    this.loading = true;
-    this.error = "";
-    this.success = "";
-
-    this.http.post<any>(`${this.apiUrl}/users`, {
-      firstName: this.newAdmin.firstName,
-      lastName: this.newAdmin.lastName || '-',
-      email: this.newAdmin.email,
-      password: this.newAdmin.password
-    }).subscribe({
-      next: (response) => {
-        if (response?.success) {
-          this.success = "Admin created successfully!";
+    this.saving = true;
+    this.error = '';
+    this.success = '';
+    this.adminClient
+      .createAdmin({
+        email: a.email.trim(),
+        password: a.password,
+        firstName: a.firstName.trim(),
+        lastName: a.lastName.trim(),
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.saving = false;
+          this.success = 'Administrator account created.';
+          this.notificationService.showSuccess('Administrator account created.');
           this.showForm = false;
           this.newAdmin = { email: '', firstName: '', lastName: '', password: '' };
           this.loadAdmins();
-        }
-        this.loading = false;
-      },
-      error: (err) => {
-        this.error = err?.error?.message || err?.error?.error?.message || "Failed to create admin";
-        this.loading = false;
-      }
-    });
+        },
+        error: err => {
+          this.saving = false;
+          this.error = this.extractError(err, 'Failed to create administrator.');
+        },
+      });
   }
 
-  removeAdmin(id: number, email: string) {
-    if (!confirm(`Are you sure you want to remove admin "${email}"?`)) return;
-    this.loading = true;
-    this.http.delete<any>(`${this.apiUrl}/users/${id}`).subscribe({
-      next: () => {
-        this.admins = this.admins.filter((a: any) => a.id !== id);
-        this.success = "Admin removed successfully!";
-        this.loading = false;
-      },
-      error: (err) => {
-        this.error = err?.error?.message || "Failed to remove admin";
-        this.loading = false;
-      }
-    });
+  isSelf(admin: UserDto): boolean {
+    return (admin.email || '').toLowerCase() === (this.authService.currentUser?.email ?? '').toLowerCase();
+  }
+
+  removeAdmin(admin: UserDto): void {
+    if (this.removingId !== null || this.isSelf(admin)) return;
+    if (!window.confirm(`Remove administrator "${admin.email}"? They will lose admin access immediately.`)) return;
+
+    this.removingId = admin.id;
+    this.error = '';
+    this.adminClient
+      .deleteUser(admin.id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.removingId = null;
+          this.admins = this.admins.filter(a => a.id !== admin.id);
+          this.success = 'Administrator removed.';
+          this.notificationService.showSuccess('Administrator removed.');
+        },
+        error: err => {
+          this.removingId = null;
+          this.error = this.extractError(err, 'Failed to remove administrator.');
+        },
+      });
   }
 }

@@ -1,0 +1,135 @@
+<div class="ai-assistant-root">
+  <!-- Floating launcher -->
+  <button
+    type="button"
+    class="ai-fab"
+    (click)="toggle()"
+    aria-controls="ai-assistant-panel"
+    [attr.aria-expanded]="isOpen"
+    [attr.aria-label]="isOpen ? 'Close SafiStore AI assistant' : 'Open SafiStore AI assistant'">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+      <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" />
+    </svg>
+    <span>Ask Safi AI</span>
+  </button>
+
+  <!-- Backdrop sits below the fixed navbar and the panel -->
+  <div class="safi-backdrop" [class.is-open]="isOpen" (click)="close()" [attr.aria-hidden]="!isOpen"></div>
+
+  <!-- Slide-over panel anchored below the 70px header -->
+  <section
+    id="ai-assistant-panel"
+    class="ai-panel"
+    [class.is-open]="isOpen"
+    role="dialog"
+    aria-modal="false"
+    aria-label="SafiStore AI shopping assistant"
+    [attr.aria-hidden]="!isOpen">
+
+    <header class="ai-panel__header">
+      <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+        <div style="width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,#6C4FF6,#3B82F6);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+          </svg>
+        </div>
+        <div style="min-width:0;">
+          <h2 style="margin:0;font-size:15px;font-weight:700;color:#fff;line-height:1.2;">Safi AI Assistant</h2>
+          <p style="margin:2px 0 0;font-size:11px;color:#94A3B8;">Grounded in live store data · EN / AR</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        (click)="close()"
+        aria-label="Close AI assistant"
+        style="width:34px;height:34px;border-radius:9999px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:#94A3B8;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+
+    <div class="ai-panel__body" aria-live="polite">
+      @if (messages.length === 0) {
+        <div style="margin:auto 0;text-align:center;padding:16px 8px;">
+          <div style="width:56px;height:56px;border-radius:18px;margin:0 auto 16px;background:linear-gradient(135deg,rgba(108,79,246,0.25),rgba(59,130,246,0.2));border:1px solid rgba(108,79,246,0.35);display:flex;align-items:center;justify-content:center;">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#b9a6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+            </svg>
+          </div>
+          <h3 style="margin:0 0 8px;font-size:16px;font-weight:700;color:#fff;">How can I help you shop?</h3>
+          <p style="margin:0 0 20px;font-size:13px;color:#94A3B8;line-height:1.6;">
+            Ask about products, prices, stock, shipping, returns, or coupons.
+            Replies are labelled with their source: <strong style="color:#b9a6ff;">AI</strong>,
+            <strong style="color:#6ee7b7;">Store data</strong>, or <strong style="color:#fcd34d;">Guide</strong>.
+          </p>
+          <div class="ai-suggestions" style="justify-content:center;">
+            @for (q of starters; track q) {
+              <button type="button" class="ai-chip" (click)="sendStarter(q)">{{ q }}</button>
+            }
+          </div>
+        </div>
+      }
+
+      @for (msg of messages; track msg.id) {
+        @if (msg.role === 'user') {
+          <div class="ai-msg is-user" [attr.dir]="msg.language === 'ar' ? 'rtl' : 'ltr'">
+            {{ msg.text }}
+          </div>
+        } @else {
+          <div class="ai-msg is-assistant" [attr.dir]="msg.language === 'ar' ? 'rtl' : 'ltr'">
+            <div>{{ msg.text }}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;" [attr.dir]="'ltr'">
+              <span class="ai-source" [ngClass]="sourceClass(msg.source)">{{ sourceLabel(msg.source) }}</span>
+              <span style="font-size:10px;color:#64748b;">{{ msg.timestamp | date:'shortTime' }}</span>
+            </div>
+          </div>
+        }
+      }
+
+      @if (loading) {
+        <div class="ai-msg is-assistant" style="display:inline-flex;align-items:center;gap:10px;">
+          <span class="ai-typing" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span style="font-size:12px;color:#94A3B8;">Thinking…</span>
+        </div>
+      }
+      <div #messagesEnd></div>
+    </div>
+
+    <footer class="ai-panel__footer">
+      @if (lastSuggestions.length > 0 && !loading) {
+        <div class="ai-suggestions" style="margin-bottom:12px;">
+          @for (q of lastSuggestions; track q) {
+            <button type="button" class="ai-chip" (click)="sendStarter(q)">{{ q }}</button>
+          }
+        </div>
+      }
+      <form (ngSubmit)="sendDraft()" style="display:flex;align-items:flex-end;gap:10px;">
+        <label for="ai-assistant-input" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;">Message the assistant</label>
+        <textarea
+          #promptInput
+          id="ai-assistant-input"
+          name="message"
+          [(ngModel)]="draft"
+          (keydown)="onInputKeydown($event)"
+          rows="1"
+          maxlength="1000"
+          placeholder="Ask about products, orders, shipping…"
+          [attr.dir]="assistant.language === 'ar' ? 'rtl' : 'ltr'"
+          style="flex:1;min-height:44px;max-height:120px;resize:none;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:#fff;font-size:13px;line-height:1.5;outline:none;box-sizing:border-box;font-family:inherit;"></textarea>
+        <button
+          type="submit"
+          [disabled]="!draft.trim() || loading"
+          aria-label="Send message"
+          style="height:44px;min-width:44px;padding:0 16px;border:0;border-radius:12px;background:linear-gradient(135deg,#6C4FF6,#3B82F6);color:#fff;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
+          </svg>
+          Send
+        </button>
+      </form>
+      <p style="margin:8px 0 0;font-size:10px;color:#64748b;text-align:center;">Answers use the live catalog snapshot; never share passwords or payment details.</p>
+    </footer>
+  </section>
+</div>

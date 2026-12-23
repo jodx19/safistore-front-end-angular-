@@ -1,20 +1,28 @@
-import { Injectable } from "@angular/core";
-import { BehaviorSubject, Observable, throwError, of } from "rxjs";
-import { catchError, tap, map } from "rxjs/operators";
-import { Router } from "@angular/router";
-import { AuthService } from "../services/auth.service";
-import { NotificationService } from "./notification.service";
-import { HttpClient } from "@angular/common/http";
-import { environment } from "../../environments/environment";
+﻿import { Injectable } from '@angular/core';
+import { BehaviorSubject, Observable, of } from 'rxjs';
+import { catchError, map, tap } from 'rxjs/operators';
+import { Router } from '@angular/router';
+import { AuthService } from './auth.service';
+import { NotificationService } from './notification.service';
+import {
+  ApiResponse,
+  CartClient,
+  CartDto,
+  CartItemDto,
+} from '../api-client/api-client';
 
 export interface CartItem {
   id: number;
   productId: number;
   productTitle: string;
   productImage: string;
+  sku?: string | null;
   quantity: number;
+  stock: number;
+  isAvailable: boolean;
   priceAtAddition: number;
   totalPrice: number;
+  addedAt?: string;
   /** Alias for templates using `item.image` */
   image?: string;
   /** Alias for templates using `item.name` */
@@ -23,235 +31,240 @@ export interface CartItem {
   price?: number;
 }
 
-interface BackendCartItem {
-  id: number;
-  productId: number;
-  productTitle: string;
-  productImage: string;
-  quantity: number;
-  priceAtAddition: number;
-  totalPrice: number;
+export interface CartTotals {
+  subtotal: number;
+  tax: number;
+  shipping: number;
+  total: number;
+  currency: string;
 }
 
-interface CartResponse {
-  items: BackendCartItem[];
-  total: number;
-}
+export type ShippingMethod = 'standard' | 'express';
+
+export const TAX_RATE = 0.10;
+export const STANDARD_SHIPPING = 10;
+export const EXPRESS_SHIPPING = 15;
 
 @Injectable({
-  providedIn: "root",
+  providedIn: 'root',
 })
 export class CartService {
-  private apiUrl = `${environment.apiUrl}/cart`;
-
   private cartItems = new BehaviorSubject<CartItem[]>([]);
   public cartItems$ = this.cartItems.asObservable();
+
+  private cartTotals = new BehaviorSubject<CartTotals>({
+    subtotal: 0,
+    tax: 0,
+    shipping: 0,
+    total: 0,
+    currency: 'USD',
+  });
+  public cartTotals$ = this.cartTotals.asObservable();
 
   private cartTotal = new BehaviorSubject<number>(0);
   public cartTotal$ = this.cartTotal.asObservable();
 
-  private isLoading = new BehaviorSubject<boolean>(false);
-  public isLoading$ = this.isLoading.asObservable();
+  private loadingSubject = new BehaviorSubject<boolean>(false);
+  public isLoading$ = this.loadingSubject.asObservable();
+
+  private cartOpen = new BehaviorSubject<boolean>(false);
+  public cartOpen$ = this.cartOpen.asObservable();
 
   public cartCount$ = this.cartItems.pipe(
     map(items => items.reduce((sum, item) => sum + item.quantity, 0))
   );
 
   constructor(
-    private http: HttpClient,
+    private cartClient: CartClient,
     private authService: AuthService,
     private router: Router,
     private notificationService: NotificationService
   ) {
-    // Load cart when user logs in
     this.authService.currentUser$.subscribe((user) => {
       if (user) {
-        this.loadCartFromBackend();
+        this.reloadCart();
       } else {
-        // Clear cart when user logs out
-        this.cartItems.next([]);
-        this.cartTotal.next(0);
+        this.resetState();
       }
     });
   }
 
-  /**
-   * Load cart from backend API
-   */
-  private loadCartFromBackend(): void {
+  private resetState(): void {
+    this.cartItems.next([]);
+    this.cartTotals.next({ subtotal: 0, tax: 0, shipping: 0, total: 0, currency: 'USD' });
+    this.cartTotal.next(0);
+    this.cartOpen.next(false);
+  }
+
+  private mapItem(item: CartItemDto): CartItem {
+    return {
+      id: item.id,
+      productId: item.productId,
+      productTitle: item.productTitle,
+      productImage: item.productImage,
+      sku: item.sku,
+      quantity: item.quantity,
+      stock: item.stock,
+      isAvailable: item.isAvailable,
+      priceAtAddition: item.priceAtAddition,
+      totalPrice: item.totalPrice,
+      addedAt: item.addedAt,
+      image: item.productImage,
+      name: item.productTitle,
+      price: item.priceAtAddition,
+    };
+  }
+
+  private applyCart(cart: CartDto): void {
+    const items = (cart.items ?? []).map(i => this.mapItem(i));
+    this.cartItems.next(items);
+    const totals: CartTotals = {
+      subtotal: Number(cart.subtotal ?? 0),
+      tax: Number(cart.tax ?? 0),
+      shipping: Number(cart.shipping ?? 0),
+      total: Number(cart.total ?? 0),
+      currency: cart.currency || 'USD',
+    };
+    this.cartTotals.next(totals);
+    this.cartTotal.next(totals.total);
+  }
+
+  /** Load (or reload) the cart from the server. */
+  reloadCart(): void {
     if (!this.authService.isAuthenticated()) {
-      this.cartItems.next([]);
-      this.cartTotal.next(0);
+      this.resetState();
       return;
     }
 
-    this.isLoading.next(true);
-    this.http.get<{ success: boolean; data: CartResponse }>(this.apiUrl)
-      .pipe(
-        catchError((error) => {
-          console.error('Failed to load cart:', error);
-          this.notificationService.showError('⚠️ Failed to load cart. Please refresh the page.');
-          return of({ success: false, data: { items: [], total: 0 } });
-        })
-      )
-      .subscribe((response) => {
-        if (response?.success && response.data?.items) {
-          const mappedItems: CartItem[] = response.data.items.map(item => ({
-            id: item.id,
-            productId: item.productId,
-            productTitle: item.productTitle,
-            productImage: item.productImage,
-            quantity: item.quantity,
-            priceAtAddition: item.priceAtAddition,
-            totalPrice: item.totalPrice,
-            image: item.productImage,
-            name: item.productTitle,
-            price: item.priceAtAddition
-          }));
-          this.cartItems.next(mappedItems);
-          this.cartTotal.next(response.data.total);
-        } else {
-          this.cartItems.next([]);
-          this.cartTotal.next(0);
+    this.loadingSubject.next(true);
+    this.cartClient.getCart().subscribe({
+      next: (response) => {
+        if (response?.success && response.data) {
+          this.applyCart(response.data);
         }
-        this.isLoading.next(false);
-      });
+        this.loadingSubject.next(false);
+      },
+      error: () => {
+        this.loadingSubject.next(false);
+      },
+    });
   }
 
   /**
-   * Adds a product to cart with backend API call.
-   * If user is NOT logged in -> redirect to /login and do NOT add.
-   * @param product - Product to add to cart
-   * @param quantity - Quantity to add (default: 1)
-   * @returns Observable<boolean> - true if added successfully, false otherwise
+   * Adds a product to the cart. Guests are redirected to login.
+   * @returns Observable<boolean> true when the item was added.
    */
   addToCart(product: any, quantity: number = 1): Observable<boolean> {
-    // 1) Prevent adding if user not logged in
     if (!this.authService.isLoggedIn()) {
-      this.notificationService.showWarning('🔐 Please log in to add items to cart.');
-      this.router.navigate(["/auth/login"]);
+      this.notificationService.showWarning('Please log in to add items to cart.');
+      this.router.navigate(['/auth/login']);
       return of(false);
     }
 
     const productId = Number(product?.id);
     if (!productId || productId <= 0) {
-      this.notificationService.showError('❌ Invalid product.');
+      this.notificationService.showError('Invalid product.');
       return of(false);
     }
 
-    this.isLoading.next(true);
+    const qty = Math.max(1, Math.floor(Number(quantity) || 1));
+    this.loadingSubject.next(true);
 
-    const payload = {
-      productId: productId,
-      quantity: quantity
-    };
-
-    return this.http.post<{ success: boolean; data: BackendCartItem }>(
-      `${this.apiUrl}/items`,
-      payload
-    ).pipe(
-      tap((response) => {
-        if (response?.success && response.data) {
-          // Reload cart from backend to get updated state
-          this.loadCartFromBackend();
-          this.notificationService.showSuccess(
-            `✅ ${product?.title || product?.name || 'Product'} added to cart`
-          );
-        }
-        this.isLoading.next(false);
+    return this.cartClient.addItem({ productId, quantity: qty }).pipe(
+      tap({
+        next: (response: ApiResponse<CartItemDto>) => {
+          if (response?.success) {
+            this.reloadCart();
+            this.notificationService.showSuccess(
+              `${product?.title || product?.name || 'Product'} added to cart`
+            );
+          }
+        },
+        error: () => this.loadingSubject.next(false),
+        complete: () => this.loadingSubject.next(false),
       }),
       map((response) => response?.success ?? false),
-      catchError((error) => {
-        console.error('Failed to add to cart:', error);
-        const message = error?.error?.message || error?.error?.error?.message || 'Failed to add item to cart';
-        this.notificationService.showError(`❌ ${message}`);
-        this.isLoading.next(false);
-        return of(false);
-      })
+      catchError(() => of(false))
     );
   }
 
-  /**
-   * Remove item from cart via backend API
-   */
   removeFromCart(cartItemId: number): void {
-    this.isLoading.next(true);
-    
-    this.http.delete<{ success: boolean }>(`${this.apiUrl}/items/${cartItemId}`)
-      .pipe(
-        catchError((error) => {
-          console.error('Failed to remove item:', error);
-          this.notificationService.showError('❌ Failed to remove item from cart.');
-          this.isLoading.next(false);
-          return of({ success: false });
-        })
-      )
-      .subscribe((response) => {
+    if (!cartItemId) return;
+    this.loadingSubject.next(true);
+    this.cartClient.removeItem(cartItemId).subscribe({
+      next: (response) => {
         if (response?.success) {
-          // Reload cart from backend
-          this.loadCartFromBackend();
-          this.notificationService.showSuccess('✅ Item removed from cart');
+          this.reloadCart();
+          this.notificationService.showSuccess('Item removed from cart');
         }
-        this.isLoading.next(false);
-      });
+        this.loadingSubject.next(false);
+      },
+      error: () => this.loadingSubject.next(false),
+    });
   }
 
-  /**
-   * Update item quantity via backend API
-   */
   updateQuantity(cartItemId: number, quantity: number): void {
-    if (quantity <= 0) {
+    const qty = Math.floor(Number(quantity) || 0);
+    if (qty <= 0) {
       this.removeFromCart(cartItemId);
       return;
     }
 
-    this.isLoading.next(true);
-    
-    this.http.put<{ success: boolean; data: BackendCartItem }>(
-      `${this.apiUrl}/items/${cartItemId}`,
-      { quantity: Math.floor(quantity) }
-    ).pipe(
-      catchError((error) => {
-        console.error('Failed to update quantity:', error);
-        const message = error?.error?.message || error?.error?.error?.message || 'Failed to update quantity';
-        this.notificationService.showError(`❌ ${message}`);
-        this.isLoading.next(false);
-        return of({ success: false, data: null });
-      })
-    ).subscribe((response) => {
-      if (response?.success) {
-        this.loadCartFromBackend();
-      }
-      this.isLoading.next(false);
+    const item = this.cartItems.value.find(i => i.id === cartItemId);
+    if (item && item.stock > 0 && qty > item.stock) {
+      this.notificationService.showWarning(`Only ${item.stock} unit(s) available`);
+      return;
+    }
+
+    this.loadingSubject.next(true);
+    this.cartClient.updateItem(cartItemId, { quantity: qty }).subscribe({
+      next: (response) => {
+        if (response?.success) {
+          this.reloadCart();
+        }
+        this.loadingSubject.next(false);
+      },
+      error: () => this.loadingSubject.next(false),
     });
   }
 
-  /**
-   * Clear cart via backend API
-   */
   clearCart(): void {
-    this.isLoading.next(true);
-    
-    this.http.delete<{ success: boolean }>(this.apiUrl)
-      .pipe(
-        catchError((error) => {
-          console.error('Failed to clear cart:', error);
-          this.notificationService.showError('❌ Failed to clear cart.');
-          this.isLoading.next(false);
-          return of({ success: false });
-        })
-      )
-      .subscribe((response) => {
+    this.loadingSubject.next(true);
+    this.cartClient.clearCart().subscribe({
+      next: (response) => {
         if (response?.success) {
-          this.cartItems.next([]);
-          this.cartTotal.next(0);
-          this.notificationService.showSuccess('✅ Cart cleared');
+          this.resetState();
+          this.notificationService.showSuccess('Cart cleared');
         }
-        this.isLoading.next(false);
-      });
+        this.loadingSubject.next(false);
+      },
+      error: () => this.loadingSubject.next(false),
+    });
   }
 
-  // ---------- Helpers / selectors ----------
+  // ---------- Drawer state ----------
+
+  openCart(): void {
+    this.cartOpen.next(true);
+  }
+
+  closeCart(): void {
+    this.cartOpen.next(false);
+  }
+
+  toggleCart(): void {
+    this.cartOpen.next(!this.cartOpen.value);
+  }
+
+  get isCartOpen(): boolean {
+    return this.cartOpen.value;
+  }
+
+  get isLoading(): boolean {
+    return this.loadingSubject.value;
+  }
+
+  // ---------- Selectors ----------
 
   getCartItems(): CartItem[] {
     return this.cartItems.value;
@@ -261,11 +274,43 @@ export class CartService {
     return this.cartItems.value.reduce((s, i) => s + i.quantity, 0);
   }
 
-  getCartTotal(): { subtotal: number; shipping: number; tax: number; total: number } {
-    const subtotal = this.cartTotal.value;
-    const tax = +(subtotal * 0.10).toFixed(2); // 10% VAT
-    const shipping = subtotal > 0 ? 10 : 0;
-    const total = +(subtotal + tax + shipping).toFixed(2);
-    return { subtotal: +subtotal.toFixed(2), shipping, tax, total };
+  /** Latest server totals (standard shipping). */
+  get serverTotals(): CartTotals {
+    return this.cartTotals.value;
   }
+
+  /**
+   * Client-side mirror of `PricingRules.Totals` for showing estimates before
+   * the server confirms the order. Tax is 10% of the discounted subtotal.
+   */
+  estimateTotals(shippingMethod: ShippingMethod = 'standard', discountAmount = 0): CartTotals {
+    const subtotal = round2(this.cartTotals.value.subtotal);
+    const discount = Math.min(round2(discountAmount), subtotal);
+    const taxable = subtotal - discount;
+    const tax = round2(taxable * TAX_RATE);
+    const shipping = subtotal <= 0 ? 0 : (shippingMethod === 'express' ? EXPRESS_SHIPPING : STANDARD_SHIPPING);
+    const total = round2(taxable + tax + shipping);
+    return { subtotal, tax, shipping, total, currency: this.cartTotals.value.currency };
+  }
+
+  getCartTotal(): { subtotal: number; shipping: number; tax: number; total: number } {
+    const totals = this.cartTotals.value;
+    if (totals.subtotal > 0 || this.cartItems.value.length === 0) {
+      return {
+        subtotal: totals.subtotal,
+        shipping: totals.shipping,
+        tax: totals.tax,
+        total: totals.total,
+      };
+    }
+    // Fallback if only items exist (e.g. optimistic state)
+    const subtotal = round2(this.cartItems.value.reduce((s, i) => s + i.priceAtAddition * i.quantity, 0));
+    const tax = round2(subtotal * TAX_RATE);
+    const shipping = subtotal > 0 ? STANDARD_SHIPPING : 0;
+    return { subtotal, shipping, tax, total: round2(subtotal + tax + shipping) };
+  }
+}
+
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
 }

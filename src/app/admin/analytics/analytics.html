@@ -1,154 +1,173 @@
-<app-admin-layout pageTitle="Analytics" pageSubtitle="Business intelligence & performance metrics">
+<app-admin-layout pageTitle="Analytics" pageSubtitle="Live business metrics from your orders">
 
-    <!-- Top Bar -->
-    <header class="sticky top-0 z-40 flex items-center justify-between px-8 py-5 bg-[#050B18]/90 backdrop-blur-xl border-b border-[rgba(255,255,255,0.06)]">
-      <div>
-        <h1 class="text-[22px] font-display font-bold text-white">Analytics</h1>
-        <p class="text-[#94A3B8] text-[13px]">Business intelligence & performance metrics</p>
-      </div>
-      <!-- Range Selector -->
-      <div class="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl p-1">
+  <div class="space-y-6">
+
+    <!-- Range Selector -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <p class="text-sm text-[#94A3B8]">All figures come from the live admin summary endpoint. No placeholder data.</p>
+      <div class="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1" role="group" aria-label="Time range">
         @for (r of ranges; track r.value) {
-          <button (click)="selectedRange = r.value"
-                  class="px-4 py-2 rounded-lg text-[13px] font-medium transition-all"
-                  [class]="selectedRange === r.value ? 'bg-[#6C4FF6] text-white shadow-[0_0_20px_rgba(108,79,246,0.4)]' : 'text-[#94A3B8] hover:text-white'">
+          <button type="button" (click)="selectRange(r.value)"
+                  [attr.aria-pressed]="selectedRange === r.value"
+                  class="px-3.5 py-2 rounded-lg text-[13px] font-medium transition-all"
+                  [ngClass]="selectedRange === r.value ? 'bg-[#6C4FF6] text-white' : 'text-[#94A3B8] hover:text-white'">
             {{ r.label }}
           </button>
         }
       </div>
-    </header>
+    </div>
 
-    <div class="flex-1 p-8 space-y-8">
-
+    @if (loading) {
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-5" aria-hidden="true">
+        @for (s of [1, 2, 3, 4]; track s) {
+          <div class="h-32 rounded-2xl skeleton-block"></div>
+        }
+      </div>
+      <div class="h-72 rounded-2xl skeleton-block" aria-hidden="true"></div>
+    } @else if (error) {
+      <div class="rounded-2xl border border-white/10 bg-[rgba(13,31,60,0.8)] p-10 text-center">
+        <p class="text-[#94A3B8] mb-5">{{ error }}</p>
+        <button type="button" (click)="load()" class="btn-primary">Try again</button>
+      </div>
+    } @else {
       <!-- KPI Row -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
         @for (kpi of kpis; track kpi.label) {
-          <div class="bg-[rgba(13,31,60,0.8)] border border-[rgba(255,255,255,0.07)] rounded-2xl p-6">
-            <div class="flex items-center justify-between mb-4">
-              <span class="text-2xl">{{ kpi.icon }}</span>
-              <span class="flex items-center gap-1 text-[12px] font-bold px-2.5 py-1 rounded-full"
-                    [class]="kpi.up ? 'bg-[rgba(16,185,129,0.1)] text-[#10B981]' : 'bg-[rgba(239,68,68,0.1)] text-[#EF4444]'">
-                {{ kpi.up ? '↑' : '↓' }} {{ kpi.change }}
-              </span>
+          <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6">
+            <div class="w-10 h-10 rounded-xl bg-[#6C4FF6]/15 border border-[#6C4FF6]/20 flex items-center justify-center mb-4">
+              @switch (kpi.icon) {
+                @case ('revenue') {
+                  <svg class="w-5 h-5 text-[#b9a6ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                }
+                @case ('orders') {
+                  <svg class="w-5 h-5 text-[#b9a6ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
+                }
+                @case ('customers') {
+                  <svg class="w-5 h-5 text-[#b9a6ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                }
+                @default {
+                  <svg class="w-5 h-5 text-[#b9a6ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                }
+              }
             </div>
-            <p class="text-[28px] font-display font-black text-white">{{ kpi.value }}</p>
+            <p class="text-[28px] font-display font-black text-white leading-tight">{{ kpi.value }}</p>
             <p class="text-[#94A3B8] text-[13px] mt-1">{{ kpi.label }}</p>
           </div>
         }
       </div>
 
       <!-- Revenue Bar Chart -->
-      <div class="bg-[rgba(13,31,60,0.8)] border border-[rgba(255,255,255,0.07)] rounded-2xl p-8">
-        <div class="flex items-center justify-between mb-8">
+      <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6 md:p-8">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
           <div>
             <h2 class="text-white font-bold text-[18px]">Revenue Trend</h2>
-            <p class="text-[#94A3B8] text-[13px]">Monthly revenue overview</p>
+            <p class="text-[#94A3B8] text-[13px]">{{ chartSubtitle }}</p>
           </div>
-          <div class="flex items-center gap-4 text-[12px]">
-            <span class="flex items-center gap-2 text-[#94A3B8]"><span class="w-3 h-3 rounded-sm bg-gradient-to-b from-[#6C4FF6] to-[#3B82F6]"></span>Revenue</span>
-          </div>
+          <span class="flex items-center gap-2 text-[12px] text-[#94A3B8]">
+            <span class="w-3 h-3 rounded-sm bg-gradient-to-b from-[#6C4FF6] to-[#3B82F6]" aria-hidden="true"></span>Revenue
+          </span>
         </div>
-        <!-- Custom SVG Bar Chart -->
-        <div class="flex items-end gap-3 h-48">
-          @for (d of revenueData; track d.month) {
-            <div class="flex-1 flex flex-col items-center gap-2">
-              <div class="w-full rounded-t-lg bg-gradient-to-b from-[#6C4FF6] to-[#3B82F6] opacity-80 hover:opacity-100 transition-all cursor-pointer relative group"
-                   [style.height.%]="getBarHeight(d.value)"
-                   [style.min-height.px]="4">
-                <!-- Tooltip -->
-                <div class="absolute -top-10 left-1/2 -translate-x-1/2 bg-[#0A1628] border border-[rgba(108,79,246,0.3)] rounded-lg px-2.5 py-1.5 text-white text-[11px] whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-xl">
-                  ${{ d.value.toLocaleString() }}
+
+        @if (revenueData.length === 0) {
+          <div class="h-48 flex items-center justify-center text-sm text-[#94A3B8] border border-dashed border-white/10 rounded-xl">
+            No revenue recorded in this period yet.
+          </div>
+        } @else {
+          <div class="flex items-end gap-2 md:gap-3 h-52" role="img" [attr.aria-label]="chartSubtitle">
+            @for (d of revenueData; track d.label) {
+              <div class="flex-1 min-w-0 flex flex-col items-center gap-2 h-full justify-end">
+                <div class="w-full rounded-t-lg bg-gradient-to-b from-[#6C4FF6] to-[#3B82F6] opacity-85 hover:opacity-100 transition-all relative group"
+                     [style.height.%]="getBarHeight(d.revenue)"
+                     [style.min-height.px]="d.revenue > 0 ? 3 : 1">
+                  <div class="absolute -top-11 left-1/2 -translate-x-1/2 bg-[#0A1628] border border-[#6C4FF6]/30 rounded-lg px-2.5 py-1.5 text-white text-[11px] whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-xl z-10">
+                    ${{ d.revenue | number:'1.2-2' }} · {{ d.orders }} order{{ d.orders === 1 ? '' : 's' }}
+                  </div>
                 </div>
+                <span class="text-[#94A3B8] text-[10px] font-medium truncate w-full text-center">{{ d.label }}</span>
               </div>
-              <span class="text-[#94A3B8] text-[10px] font-medium">{{ d.month }}</span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Row: Order status + Top Products -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6 md:p-8">
+          <h2 class="text-white font-bold text-[18px] mb-6">Orders by status</h2>
+          @if (statusBreakdown.length === 0) {
+            <p class="text-sm text-[#94A3B8]">No orders yet.</p>
+          } @else {
+            <div class="space-y-4">
+              @for (item of statusBreakdown; track item.status) {
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full" [style.background]="item.color" aria-hidden="true"></span>
+                      <span class="text-white text-[14px] font-medium">{{ item.status }}</span>
+                    </div>
+                    <span class="text-[#94A3B8] text-[13px] font-bold">{{ item.count }} · {{ item.percent }}%</span>
+                  </div>
+                  <div class="h-2 bg-white/5 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-700" [style.width.%]="item.percent" [style.background]="item.color"></div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6 md:p-8">
+          <h2 class="text-white font-bold text-[18px] mb-6">Top Products by Revenue</h2>
+          @if (topProducts.length === 0) {
+            <p class="text-sm text-[#94A3B8]">No product sales yet.</p>
+          } @else {
+            <div class="space-y-4">
+              @for (prod of topProducts; track prod.title; let i = $index) {
+                <div class="flex items-center gap-4">
+                  <span class="w-7 h-7 rounded-lg bg-gradient-to-br from-[#6C4FF6] to-[#3B82F6] flex items-center justify-center text-white text-[11px] font-black shrink-0">{{ i + 1 }}</span>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-white text-[13px] font-semibold truncate">{{ prod.title }}</p>
+                    <p class="text-[#94A3B8] text-[11px]">{{ prod.unitsSold }} unit{{ prod.unitsSold === 1 ? '' : 's' }} sold</p>
+                  </div>
+                  <p class="text-white font-bold text-[13px] shrink-0">${{ prod.revenue | number:'1.2-2' }}</p>
+                </div>
+              }
             </div>
           }
         </div>
       </div>
 
-      <!-- Row: Categories Donut + Top Products -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-        <!-- Category Distribution (visual bars) -->
-        <div class="bg-[rgba(13,31,60,0.8)] border border-[rgba(255,255,255,0.07)] rounded-2xl p-8">
-          <h2 class="text-white font-bold text-[18px] mb-6">Sales by Category</h2>
-          <div class="space-y-4">
-            @for (cat of categoryData; track cat.name) {
-              <div>
-                <div class="flex items-center justify-between mb-2">
-                  <div class="flex items-center gap-2">
-                    <div class="w-2.5 h-2.5 rounded-full" [style.background]="cat.color"></div>
-                    <span class="text-white text-[14px] font-medium">{{ cat.name }}</span>
-                  </div>
-                  <span class="text-[#94A3B8] text-[13px] font-bold">{{ cat.value }}%</span>
-                </div>
-                <div class="h-2 bg-white/5 rounded-full overflow-hidden">
-                  <div class="h-full rounded-full transition-all duration-700" [style.width.%]="cat.value" [style.background]="cat.color"></div>
-                </div>
-              </div>
-            }
-          </div>
-        </div>
-
-        <!-- Top Products by Revenue -->
-        <div class="bg-[rgba(13,31,60,0.8)] border border-[rgba(255,255,255,0.07)] rounded-2xl p-8">
-          <h2 class="text-white font-bold text-[18px] mb-6">Top Products</h2>
-          <div class="space-y-4">
-            @for (prod of topProducts; track prod.name; let i = $index) {
-              <div class="flex items-center gap-4">
-                <span class="w-7 h-7 rounded-lg bg-gradient-to-br from-[#6C4FF6] to-[#3B82F6] flex items-center justify-center text-white text-[11px] font-black flex-shrink-0">
-                  {{ i + 1 }}
-                </span>
-                <div class="flex-1 min-w-0">
-                  <p class="text-white text-[13px] font-semibold truncate">{{ prod.name }}</p>
-                  <p class="text-[#94A3B8] text-[11px]">{{ prod.category }} · {{ prod.units }} units</p>
-                </div>
-                <div class="text-right flex-shrink-0">
-                  <p class="text-white font-bold text-[13px]">${{ prod.revenue.toLocaleString() }}</p>
-                  <p class="text-[11px] font-medium" [class]="prod.change > 0 ? 'text-[#10B981]' : 'text-[#EF4444]'">
-                    {{ prod.change > 0 ? '+' : '' }}{{ prod.change }}%
-                  </p>
-                </div>
-              </div>
-            }
-          </div>
-        </div>
-      </div>
-
-      <!-- Geographic Distribution -->
-      <div class="bg-[rgba(13,31,60,0.8)] border border-[rgba(255,255,255,0.07)] rounded-2xl p-8">
-        <h2 class="text-white font-bold text-[18px] mb-6">Geographic Distribution</h2>
-        <div class="overflow-x-auto">
-          <table class="w-full">
-            <thead>
-              <tr class="border-b border-white/[0.07]">
-                <th class="text-left pb-4 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Country</th>
-                <th class="text-left pb-4 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Orders</th>
-                <th class="text-left pb-4 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Revenue</th>
-                <th class="text-left pb-4 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Share</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (geo of geoData; track geo.country) {
-                <tr class="border-b border-white/[0.04]">
-                  <td class="py-4 text-white font-medium text-[14px]">{{ geo.country }}</td>
-                  <td class="py-4 text-[#94A3B8] text-[13px]">{{ geo.orders.toLocaleString() }}</td>
-                  <td class="py-4 text-white font-semibold text-[13px]">${{ geo.revenue.toLocaleString() }}</td>
-                  <td class="py-4">
-                    <div class="flex items-center gap-3">
-                      <div class="flex-1 h-1.5 bg-white/5 rounded-full overflow-hidden max-w-[100px]">
-                        <div class="h-full rounded-full bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6]"
-                             [style.width.%]="(geo.revenue / 89420) * 100"></div>
-                      </div>
-                      <span class="text-[#94A3B8] text-[12px]">{{ ((geo.revenue / 89420) * 100).toFixed(0) }}%</span>
-                    </div>
-                  </td>
+      <!-- Low stock -->
+      <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6 md:p-8">
+        <h2 class="text-white font-bold text-[18px] mb-5">Inventory needing attention</h2>
+        @if (!summary || summary.lowStockProducts.length === 0) {
+          <p class="text-sm text-[#94A3B8]">No low-stock products right now.</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full">
+              <thead>
+                <tr class="border-b border-white/[0.07]">
+                  <th class="text-left pb-3 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Product</th>
+                  <th class="text-left pb-3 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Category</th>
+                  <th class="text-left pb-3 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">SKU</th>
+                  <th class="text-right pb-3 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Stock</th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                @for (p of summary.lowStockProducts; track p.id) {
+                  <tr class="border-b border-white/[0.04]">
+                    <td class="py-3 pr-4 text-white font-medium text-sm">{{ p.title }}</td>
+                    <td class="py-3 pr-4 text-[#94A3B8] text-sm">{{ p.categoryName }}</td>
+                    <td class="py-3 pr-4 text-[#94A3B8] text-sm font-mono">{{ p.sku || '—' }}</td>
+                    <td class="py-3 text-right text-sm font-bold" [ngClass]="p.stock === 0 ? 'text-[#fca5a5]' : 'text-[#F59E0B]'">{{ p.stock }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       </div>
+    }
+  </div>
 
-    </div>
 </app-admin-layout>

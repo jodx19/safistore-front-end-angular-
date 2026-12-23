@@ -1,87 +1,125 @@
-<div [class.compact]="compact" class="wishlist-container">
-  <!-- Full Wishlist View -->
-  <div *ngIf="!compact" class="wishlist-full">
-    <h2 class="wishlist-title">My Wishlist</h2>
+<div class="min-h-screen bg-bg-primary relative overflow-hidden font-body text-text-primary">
 
-    <!-- Loading State -->
-    <app-skeleton-loader *ngIf="loading" type="list" [count]="5"></app-skeleton-loader>
+  @if (!compact) {
+    <div class="absolute w-[600px] h-[600px] rounded-full bg-accent-purple/10 blur-[120px] -top-48 -left-48 pointer-events-none"></div>
+    <div class="absolute w-[500px] h-[500px] rounded-full bg-accent-blue/10 blur-[100px] top-1/2 -right-24 pointer-events-none"></div>
 
-    <!-- Empty State -->
-    <app-empty-state
-      *ngIf="!loading && wishlistItems.length === 0"
-      icon="❤️"
-      title="Your wishlist is empty"
-      message="Start adding products you love to your wishlist!"
-      actionLabel="Browse Products"
-      [actionCallback]="navigateToProducts.bind(this)"
-    ></app-empty-state>
+    <div class="relative z-10 max-w-[1200px] mx-auto px-6 py-12">
+      <header class="mb-10 text-center">
+        <span class="inline-block px-4 py-1.5 rounded-full bg-[#EF4444]/10 border border-[#EF4444]/20 text-[#fca5a5] text-[11px] font-bold tracking-[0.2em] uppercase mb-4">Saved Items</span>
+        <h1 class="text-3xl md:text-5xl font-display font-extrabold text-white mb-3">
+          My <span class="bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] bg-clip-text text-transparent">Wishlist</span>
+        </h1>
+        <p class="text-text-secondary">Products you saved for later, synced with your account.</p>
+      </header>
 
-    <!-- Wishlist Items -->
-    <div *ngIf="!loading && wishlistItems.length > 0" class="wishlist-items">
-      <div *ngFor="let item of wishlistItems" class="wishlist-item">
-        <img
-          [src]="item.image"
-          [alt]="item.title"
-          loading="lazy"
-          width="120"
-          height="120"
-          class="item-image"
-          (click)="viewProduct(item.id)"
-        />
-        <div class="item-info">
-          <h3 class="item-title" (click)="viewProduct(item.id)">{{ item.title }}</h3>
-          <p class="item-price">${{ item.price | number: '1.2-2' }}</p>
+      @if (loading && wishlistItems.length === 0) {
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" aria-hidden="true">
+          @for (s of [1, 2, 3, 4, 5, 6]; track s) {
+            <div class="card-glass overflow-hidden">
+              <div class="aspect-[4/3] skeleton-block rounded-none"></div>
+              <div class="p-5 space-y-3">
+                <div class="h-4 w-3/4 rounded skeleton-block"></div>
+                <div class="h-4 w-1/3 rounded skeleton-block"></div>
+                <div class="h-10 w-full rounded-xl skeleton-block"></div>
+              </div>
+            </div>
+          }
         </div>
-        <div class="item-actions">
-          <button
-            (click)="addToCartFromWishlist(item)"
-            class="btn-add-cart"
-            aria-label="Add to cart"
-          >
-            🛒 Add to Cart
-          </button>
-          <button
-            (click)="removeFromWishlist(item.id)"
-            class="btn-remove"
-            aria-label="Remove from wishlist"
-          >
-            ❌ Remove
+      } @else if (wishlistItems.length === 0) {
+        <div class="card-glass p-12 max-w-xl mx-auto text-center">
+          <div class="w-18 h-18 w-[72px] h-[72px] mx-auto mb-5 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/20 flex items-center justify-center">
+            <svg class="w-8 h-8 text-[#EF4444]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+            </svg>
+          </div>
+          <h2 class="text-2xl font-bold text-white mb-2">Your wishlist is empty</h2>
+          <p class="text-text-secondary mb-7">Tap the heart on any product to save it here for later.</p>
+          <button type="button" (click)="navigateToProducts()" class="btn-primary">Browse Products</button>
+        </div>
+      } @else {
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          @for (item of wishlistItems; track item.productId) {
+            <article class="card-glass overflow-hidden flex flex-col">
+              <button
+                type="button"
+                (click)="viewProduct(item.productId)"
+                class="relative block w-full aspect-[4/3] bg-[#0A1628] overflow-hidden"
+                [attr.aria-label]="'View ' + item.productTitle">
+                @if (item.productImage) {
+                  <img [src]="item.productImage" [alt]="item.productTitle" loading="lazy" class="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
+                } @else {
+                  <span class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-500">
+                    <svg class="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    <span class="text-xs font-medium">Image unavailable</span>
+                  </span>
+                }
+                @if (!isInStock(item)) {
+                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#050B18]/90 text-[#94A3B8] border border-white/10">Out of stock</span>
+                }
+              </button>
+
+              <div class="p-5 flex flex-col flex-1">
+                <h3 class="text-white font-semibold text-[15px] leading-snug mb-1 line-clamp-2 cursor-pointer hover:text-[#b9a6ff] transition-colors" (click)="viewProduct(item.productId)">
+                  {{ item.productTitle }}
+                </h3>
+                <div class="flex items-baseline gap-2 mb-1">
+                  <span class="text-xl font-extrabold text-[#b9a6ff]">${{ item.price | number:'1.2-2' }}</span>
+                  @if (item.comparePrice && item.comparePrice > item.price) {
+                    <span class="text-sm text-text-secondary line-through">${{ item.comparePrice | number:'1.2-2' }}</span>
+                  }
+                </div>
+                <p class="text-xs mb-4" [ngClass]="isInStock(item) ? 'text-[#10B981]' : 'text-[#EF4444]'">
+                  {{ isInStock(item) ? (item.stock < 5 ? 'Only ' + item.stock + ' left' : 'In stock') : 'Out of stock' }}
+                </p>
+
+                <div class="mt-auto flex gap-2.5">
+                  <button
+                    type="button"
+                    (click)="addToCartFromWishlist(item)"
+                    [disabled]="!isInStock(item)"
+                    [attr.title]="isInStock(item) ? null : 'This product is out of stock'"
+                    class="flex-1 h-11 rounded-xl font-bold text-sm transition-all"
+                    [ngClass]="isInStock(item)
+                      ? 'bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white hover:shadow-[0_8px_24px_rgba(108,79,246,0.45)]'
+                      : 'bg-white/[0.04] border border-white/10 text-text-secondary cursor-not-allowed'">
+                    {{ isInStock(item) ? 'Add to Cart' : 'Unavailable' }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="removeFromWishlist(item.productId)"
+                    [attr.aria-label]="'Remove ' + item.productTitle + ' from wishlist'"
+                    class="w-11 h-11 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/25 text-[#fca5a5] flex items-center justify-center hover:bg-[#EF4444]/20 transition-colors shrink-0">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="flex flex-col gap-1 max-h-[360px] overflow-y-auto">
+      @for (item of wishlistItems.slice(0, 5); track item.productId) {
+        <div class="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5">
+          @if (item.productImage) {
+            <img [src]="item.productImage" [alt]="item.productTitle" class="w-11 h-11 rounded-lg object-cover" />
+          }
+          <div class="flex-1 min-w-0">
+            <p class="text-sm text-white font-medium truncate">{{ item.productTitle }}</p>
+            <p class="text-xs text-[#6C4FF6] font-semibold">${{ item.price | number:'1.2-2' }}</p>
+          </div>
+          <button type="button" (click)="removeFromWishlist(item.productId)" [attr.aria-label]="'Remove ' + item.productTitle" class="text-[#94A3B8] hover:text-[#EF4444] p-1">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
-      </div>
+      } @empty {
+        <p class="text-sm text-[#94A3B8] p-3">Your wishlist is empty.</p>
+      }
+      @if (wishlistItems.length > 0) {
+        <a routerLink="/wishlist" class="text-center text-sm font-semibold text-[#6C4FF6] py-2 hover:text-white transition-colors">View all ({{ wishlistItems.length }})</a>
+      }
     </div>
-  </div>
-
-  <!-- Compact View (for header dropdown) -->
-  <div *ngIf="compact" class="wishlist-compact">
-    <div *ngFor="let item of wishlistItems.slice(0, 5)" class="compact-item">
-      <img
-        [src]="item.image"
-        [alt]="item.title"
-        loading="lazy"
-        width="50"
-        height="50"
-        class="compact-image"
-      />
-      <div class="compact-info">
-        <p class="compact-title">{{ item.title }}</p>
-        <p class="compact-price">${{ item.price | number: '1.2-2' }}</p>
-      </div>
-      <button
-        (click)="removeFromWishlist(item.id)"
-        class="compact-remove"
-        aria-label="Remove from wishlist"
-      >
-        ×
-      </button>
-    </div>
-    <a
-      *ngIf="wishlistItems.length > 0"
-      routerLink="/wishlist"
-      class="compact-view-all"
-    >
-      View all ({{ wishlistItems.length }})
-    </a>
-  </div>
+  }
 </div>
-

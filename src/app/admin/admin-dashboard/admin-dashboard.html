@@ -1,135 +1,156 @@
-<app-admin-layout pageTitle="Dashboard" pageSubtitle="Store overview">
+<app-admin-layout pageTitle="Dashboard" pageSubtitle="Live store overview">
 
-  <div class="relative">
-    <!-- Background glow orbs -->
-    <div class="absolute w-[600px] h-[600px] rounded-full bg-[rgba(74,108,247,0.12)] 
-         blur-[120px] -top-48 -left-48 pointer-events-none animate-pulse-slow"></div>
-    <div class="absolute w-[500px] h-[500px] rounded-full bg-[rgba(106,61,232,0.1)] 
-         blur-[100px] top-1/2 -right-24 pointer-events-none animate-drift"></div>
+  <div class="space-y-6">
 
-    <!-- KPI Cards Row (grid-cols-4) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-      <!-- Total Orders -->
-      <div class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-6">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-12 h-12 rounded-xl bg-[#6C4FF6]/15 flex items-center justify-center">
-            <svg class="w-6 h-6 text-[#6C4FF6]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
-            </svg>
+    @if (loading) {
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5" aria-hidden="true">
+        @for (s of [1, 2, 3, 4]; track s) {
+          <div class="h-36 rounded-2xl skeleton-block"></div>
+        }
+      </div>
+      <div class="h-80 rounded-2xl skeleton-block" aria-hidden="true"></div>
+    } @else if (error) {
+      <div class="rounded-2xl border border-white/10 bg-[rgba(13,31,60,0.8)] p-10 text-center">
+        <p class="text-[#94A3B8] mb-5">{{ error }}</p>
+        <button type="button" (click)="loadData()" class="btn-primary">Try again</button>
+      </div>
+    } @else {
+      <!-- KPI Row -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+        <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="w-11 h-11 rounded-xl bg-[#6C4FF6]/15 flex items-center justify-center">
+              <svg class="w-5 h-5 text-[#6C4FF6]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
+            </div>
+            <span class="text-[11px] font-semibold text-[#94A3B8]">{{ stats.pendingOrders }} pending</span>
           </div>
-          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 text-xs font-semibold">
-            ↑12%
-          </span>
+          <div class="text-3xl font-display font-black text-white">{{ stats.totalOrders | number }}</div>
+          <div class="text-sm text-[#94A3B8] mt-1">Total Orders</div>
         </div>
-        <div class="text-3xl font-black text-white mb-1">{{ stats.totalOrders.toLocaleString() }}</div>
-        <div class="text-sm text-slate-400">Total Orders</div>
-      </div>
 
-      <!-- Total Revenue -->
-      <div class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-6">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-12 h-12 rounded-xl bg-[#3B82F6]/15 flex items-center justify-center">
-            <svg class="w-6 h-6 text-[#3B82F6]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
+        <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="w-11 h-11 rounded-xl bg-[#3B82F6]/15 flex items-center justify-center">
+              <svg class="w-5 h-5 text-[#3B82F6]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            </div>
+            <span class="text-[11px] font-semibold text-[#94A3B8]">Avg ${{ stats.averageOrderValue | number:'1.2-2' }}</span>
           </div>
-          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 text-xs font-semibold">
-            ↑8%
-          </span>
+          <div class="text-3xl font-display font-black text-white">${{ stats.totalRevenue | number:'1.2-2' }}</div>
+          <div class="text-sm text-[#94A3B8] mt-1">Total Revenue</div>
         </div>
-        <div class="text-3xl font-black text-white mb-1">${{ stats.totalRevenue.toLocaleString() }}</div>
-        <div class="text-sm text-slate-400">Total Revenue</div>
-      </div>
 
-      <!-- Total Products -->
-      <div class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-6">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-12 h-12 rounded-xl bg-[#22D3EE]/15 flex items-center justify-center">
-            <svg class="w-6 h-6 text-[#22D3EE]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
-            </svg>
+        <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="w-11 h-11 rounded-xl bg-[#22D3EE]/15 flex items-center justify-center">
+              <svg class="w-5 h-5 text-[#22D3EE]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+            </div>
+            <span class="text-[11px] font-semibold text-[#94A3B8]">{{ stats.lowStockCount }} low stock</span>
           </div>
-          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-[#6C4FF6]/15 text-[#6C4FF6] border border-[#6C4FF6]/30 text-xs font-semibold">
-            +5 new
-          </span>
+          <div class="text-3xl font-display font-black text-white">{{ stats.totalProducts | number }}</div>
+          <div class="text-sm text-[#94A3B8] mt-1">Total Products</div>
         </div>
-        <div class="text-3xl font-black text-white mb-1">{{ stats.totalProducts.toLocaleString() }}</div>
-        <div class="text-sm text-slate-400">Total Products</div>
-      </div>
 
-      <!-- Pending Orders -->
-      <div class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-6">
-        <div class="flex items-center justify-between mb-4">
-          <div class="w-12 h-12 rounded-xl bg-[#F59E0B]/15 flex items-center justify-center">
-            <svg class="w-6 h-6 text-[#F59E0B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
+        <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="w-11 h-11 rounded-xl bg-[#10B981]/15 flex items-center justify-center">
+              <svg class="w-5 h-5 text-[#10B981]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+            </div>
+            <span class="text-[11px] font-semibold text-[#94A3B8]">Registered</span>
           </div>
-          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 text-xs font-semibold">
-            Action
-          </span>
+          <div class="text-3xl font-display font-black text-white">{{ stats.totalCustomers | number }}</div>
+          <div class="text-sm text-[#94A3B8] mt-1">Customers</div>
         </div>
-        <div class="text-3xl font-black text-white mb-1">{{ stats.pendingOrders.toLocaleString() }}</div>
-        <div class="text-sm text-slate-400">Pending Orders</div>
-      </div>
-    </div>
-
-    <!-- Recent Orders Table -->
-    <div class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl">
-      <div class="p-6 border-b border-white/5 flex items-center justify-between">
-        <h2 class="text-xl font-black text-white">Recent Orders</h2>
-        <a routerLink="/admin/orders"
-           class="text-[#6C4FF6] hover:opacity-80 text-sm font-semibold flex items-center gap-1">
-          View All →
-        </a>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full">
-          <thead>
-            <tr class="border-b border-white/5">
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Order ID</th>
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Customer</th>
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Total</th>
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Date</th>
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let order of recentOrders" class="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-              <td class="py-4 px-6 text-sm font-mono text-white">{{ order.id }}</td>
-              <td class="py-4 px-6 text-sm text-slate-300">{{ order.customer }}</td>
-              <td class="py-4 px-6 text-sm font-semibold text-white">${{ order.total.toFixed(2) }}</td>
-              <td class="py-4 px-6">
-                <span
-                  class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border"
-                  [ngClass]="{
-                    'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30': order.status.toLowerCase() === 'pending',
-                    'bg-[#3B82F6]/15 text-[#3B82F6] border-[#3B82F6]/30': order.status.toLowerCase() === 'confirmed',
-                    'bg-[#22D3EE]/15 text-[#22D3EE] border-[#22D3EE]/30': order.status.toLowerCase() === 'shipped' || order.status.toLowerCase() === 'in transit',
-                    'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30': order.status.toLowerCase() === 'delivered',
-                    'bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30': order.status.toLowerCase() === 'cancelled',
-                    'bg-[#6C4FF6]/15 text-[#6C4FF6] border-[#6C4FF6]/30': order.status && ['pending','confirmed','shipped','in transit','delivered','cancelled'].indexOf(order.status.toLowerCase()) === -1
-                  }"
-                >
-                  {{ order.status }}
-                </span>
-              </td>
-              <td class="py-4 px-6 text-sm text-slate-400">Today</td>
-              <td class="py-4 px-6">
-                <button
-                  type="button"
-                  class="text-[#6C4FF6] hover:opacity-80 text-sm font-semibold inline-flex items-center gap-1"
-                >
-                  View →
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <!-- Orders by status -->
+      @if (summary && summary.ordersByStatus.length > 0) {
+        <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6">
+          <h2 class="text-lg font-bold text-white mb-4">Orders by status</h2>
+          <div class="flex flex-wrap gap-3">
+            @for (s of summary.ordersByStatus; track s.status) {
+              <div class="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-2.5">
+                <span class="w-2.5 h-2.5 rounded-full" [style.background]="getStatusColor(s.status)" aria-hidden="true"></span>
+                <span class="text-sm text-[#cbd5e1] font-medium">{{ s.status }}</span>
+                <span class="text-sm text-white font-bold">{{ s.count }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <!-- Recent Orders -->
+        <div class="xl:col-span-2 rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] overflow-hidden">
+          <div class="p-6 border-b border-white/[0.06] flex items-center justify-between gap-4">
+            <h2 class="text-lg font-bold text-white">Recent Orders</h2>
+            <a routerLink="/admin/orders" class="text-[#b9a6ff] hover:text-white text-sm font-semibold">View all</a>
+          </div>
+
+          @if (recentOrders.length === 0) {
+            <p class="p-8 text-center text-[#94A3B8] text-sm">No orders have been placed yet.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full">
+                <thead>
+                  <tr class="border-b border-white/[0.06]">
+                    <th class="text-left py-3.5 px-6 text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">Order</th>
+                    <th class="text-left py-3.5 px-6 text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">Customer</th>
+                    <th class="text-left py-3.5 px-6 text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">Total</th>
+                    <th class="text-left py-3.5 px-6 text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">Status</th>
+                    <th class="text-left py-3.5 px-6 text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (order of recentOrders; track order.id) {
+                    <tr class="border-b border-white/[0.04] hover:bg-white/[0.02] transition-colors">
+                      <td class="py-3.5 px-6 text-sm font-mono text-white whitespace-nowrap">{{ orderNumber(order.id) }}</td>
+                      <td class="py-3.5 px-6 text-sm text-[#cbd5e1]">{{ customerLabel(order) }}</td>
+                      <td class="py-3.5 px-6 text-sm font-semibold text-white whitespace-nowrap">${{ order.totalAmount | number:'1.2-2' }}</td>
+                      <td class="py-3.5 px-6">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border"
+                              [style.color]="getStatusColor(order.status)"
+                              [style.borderColor]="getStatusColor(order.status) + '55'"
+                              [style.background]="getStatusColor(order.status) + '1A'">
+                          {{ order.status }}
+                        </span>
+                      </td>
+                      <td class="py-3.5 px-6 text-sm text-[#94A3B8] whitespace-nowrap">{{ order.createdAt | date:'MMM d, y' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+
+        <!-- Low stock -->
+        <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] overflow-hidden">
+          <div class="p-6 border-b border-white/[0.06]">
+            <h2 class="text-lg font-bold text-white">Low stock</h2>
+            <p class="text-xs text-[#94A3B8] mt-1">Products with 10 or fewer units</p>
+          </div>
+          @if (!summary || summary.lowStockProducts.length === 0) {
+            <p class="p-6 text-sm text-[#94A3B8]">All products are well stocked.</p>
+          } @else {
+            <ul class="divide-y divide-white/[0.05]">
+              @for (p of summary.lowStockProducts; track p.id) {
+                <li class="flex items-center justify-between gap-3 px-6 py-3.5">
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold text-white truncate">{{ p.title }}</p>
+                    <p class="text-[11px] text-[#94A3B8] truncate">{{ p.categoryName }}{{ p.sku ? ' · ' + p.sku : '' }}</p>
+                  </div>
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0"
+                        [ngClass]="p.stock === 0 ? 'bg-[#EF4444]/15 text-[#fca5a5] border border-[#EF4444]/30' : 'bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30'">
+                    {{ p.stock }} left
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
       </div>
-    </div>
+    }
+
   </div>
 
 </app-admin-layout>

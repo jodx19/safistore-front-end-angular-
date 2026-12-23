@@ -73,11 +73,6 @@ export const routes: Routes = [
     canActivate: [AuthGuard]
   },
   {
-    path: 'checkout/review',
-    loadComponent: () => import('./pages/order-review/order-review.component').then(m => m.OrderReviewComponent),
-    canActivate: [AuthGuard]
-  },
-  {
     path: 'order-success',
     loadComponent: () => import('./pages/order-success/order-success').then(m => m.OrderSuccessComponent),
     canActivate: [AuthGuard]

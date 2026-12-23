@@ -1,23 +1,24 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, of } from 'rxjs';
+import { catchError, map, tap } from 'rxjs/operators';
+import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { NotificationService } from './notification.service';
+import { WishlistClient, WishlistItemDto } from '../api-client/api-client';
 
-export interface WishlistItem {
-  id: number;
-  productId: number;
-  productTitle: string;
-  productImage: string;
-  price: number;
-  addedAt: string;
-}
+export type WishlistItem = WishlistItemDto;
 
+/**
+ * Wishlist service.
+ * Signed-in customers sync with `/api/v1/wishlist`; guests are asked to sign in.
+ * A localStorage copy is kept as a read-through cache for fast paint.
+ */
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class WishlistService {
   private STORAGE_KEY = 'safi_wishlist';
-  
+
   private wishlistItems = new BehaviorSubject<WishlistItem[]>([]);
   public wishlistItems$ = this.wishlistItems.asObservable();
 
@@ -26,123 +27,122 @@ export class WishlistService {
 
   constructor(
     private authService: AuthService,
-    private notificationService: NotificationService
+    private notificationService: NotificationService,
+    private wishlistClient: WishlistClient,
+    private router: Router
   ) {
-    // Load wishlist on initialization
-    this.loadWishlistFromStorage();
+    this.restoreFromStorage();
+    this.authService.currentUser$.subscribe(user => {
+      if (user) {
+        this.loadFromServer();
+      } else {
+        this.wishlistItems.next([]);
+      }
+    });
   }
 
-  /**
-   * Load wishlist from Local Storage
-   */
-  private loadWishlistFromStorage(): void {
+  private restoreFromStorage(): void {
     try {
-      this.isLoading.next(true);
       const stored = localStorage.getItem(this.STORAGE_KEY);
       if (stored) {
-        this.wishlistItems.next(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          this.wishlistItems.next(parsed);
+        }
       }
-    } catch (e) {
-      console.error('Failed to parse wishlist from local storage', e);
+    } catch {
       this.wishlistItems.next([]);
-    } finally {
-      this.isLoading.next(false);
     }
   }
 
-  /**
-   * Save wishlist to Local Storage
-   */
-  private saveWishlistToStorage(items: WishlistItem[]): void {
+  private cache(items: WishlistItem[]): void {
     this.wishlistItems.next(items);
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(items));
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      /* storage unavailable — ignore */
+    }
   }
 
-  /**
-   * Add product to wishlist
-   */
+  loadFromServer(): void {
+    if (!this.authService.isLoggedIn()) return;
+    this.isLoading.next(true);
+    this.wishlistClient.getAll().subscribe({
+      next: (res) => {
+        this.cache(res?.data ?? []);
+        this.isLoading.next(false);
+      },
+      error: () => this.isLoading.next(false),
+    });
+  }
+
   addToWishlist(product: any): Observable<boolean> {
-    const productId = Number(product?.id);
+    const productId = Number(product?.id ?? product?.productId);
     if (!productId || productId <= 0) {
-      this.notificationService.showError('❌ Invalid product.');
+      this.notificationService.showError('Invalid product.');
       return of(false);
     }
 
-    // Check if already in wishlist
+    if (!this.authService.isLoggedIn()) {
+      this.notificationService.showWarning('Please log in to save items to your wishlist.');
+      this.router.navigate(['/auth/login']);
+      return of(false);
+    }
+
     if (this.isInWishlist(productId)) {
-      this.notificationService.showInfo('ℹ️ Product already in wishlist');
       return of(true);
     }
 
-    const newItem: WishlistItem = {
-      id: Date.now(),
-      productId: productId,
-      productTitle: product?.title || product?.name || 'Product',
-      productImage: product?.imageUrl || product?.image || '',
-      price: product?.price || 0,
-      addedAt: new Date().toISOString()
-    };
-
-    const currentItems = this.wishlistItems.value;
-    this.saveWishlistToStorage([...currentItems, newItem]);
-    
-    this.notificationService.showSuccess(`✅ ${newItem.productTitle} added to wishlist`);
-    return of(true);
-  }
-
-  /**
-   * Remove item from wishlist
-   */
-  removeFromWishlist(wishlistItemIdOrProductId: number): void {
-    const currentItems = this.wishlistItems.value;
-    const newItems = currentItems.filter(item => 
-      item.id !== wishlistItemIdOrProductId && item.productId !== wishlistItemIdOrProductId
+    return this.wishlistClient.add(productId).pipe(
+      tap((res) => {
+        if (res?.success) {
+          const title = res.data?.productTitle || product?.title || product?.name || 'Product';
+          this.notificationService.showSuccess(`${title} added to wishlist`);
+          this.loadFromServer();
+        }
+      }),
+      map(res => res?.success ?? false),
+      catchError(() => of(false))
     );
-    
-    if (currentItems.length !== newItems.length) {
-      this.saveWishlistToStorage(newItems);
-      this.notificationService.showSuccess('✅ Item removed from wishlist');
+  }
+
+  removeFromWishlist(productId: number): Observable<boolean> {
+    if (!productId) return of(false);
+
+    if (!this.authService.isLoggedIn()) {
+      const next = this.wishlistItems.value.filter(i => i.productId !== productId);
+      this.cache(next);
+      return of(true);
     }
+
+    return this.wishlistClient.remove(productId).pipe(
+      tap((res) => {
+        if (res?.success) {
+          this.cache(this.wishlistItems.value.filter(i => i.productId !== productId));
+          this.notificationService.showSuccess('Item removed from wishlist');
+        }
+      }),
+      map(res => res?.success ?? false),
+      catchError(() => of(false))
+    );
   }
 
-  /**
-   * Clear entire wishlist
-   */
-  clearWishlist(): void {
-    this.saveWishlistToStorage([]);
-    this.notificationService.showSuccess('✅ Wishlist cleared');
+  toggleWishlist(product: any): Observable<boolean> {
+    const productId = Number(product?.id ?? product?.productId);
+    if (this.isInWishlist(productId)) {
+      return this.removeFromWishlist(productId);
+    }
+    return this.addToWishlist(product);
   }
 
-  /**
-   * Check if product is in wishlist
-   */
   isInWishlist(productId: number): boolean {
     return this.wishlistItems.value.some(item => item.productId === productId);
   }
 
-  /**
-   * Toggle product in wishlist (add if not present, remove if present)
-   */
-  toggleWishlist(product: any): Observable<boolean> {
-    const productId = Number(product?.id);
-    if (this.isInWishlist(productId)) {
-      this.removeFromWishlist(productId);
-      return of(true);
-    } else {
-      return this.addToWishlist(product);
-    }
-  }
-
-  /**
-   * Get wishlist items
-   */
   getWishlistItems(): WishlistItem[] {
     return this.wishlistItems.value;
   }
 
-  /**
-   * Get wishlist count
-   */
   getWishlistCount(): number {
     return this.wishlistItems.value.length;
   }

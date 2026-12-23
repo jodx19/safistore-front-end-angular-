@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-import { ProductService, Product } from '../../services/product';
+import { ProductService, Product, normalizeProduct } from '../../services/product';
 import { CartService } from '../../services/cart';
 import { NotificationService } from '../../services/notification.service';
 import { BreadcrumbsComponent, BreadcrumbItem } from '../../components/breadcrumbs/breadcrumbs';
@@ -112,44 +112,9 @@ export class SearchResultsComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response: any) => {
-          let items: any[] = [];
-          if (response?.data?.products) {
-            items = response.data.products;
-          } else if (Array.isArray(response)) {
-            items = response;
-          } else if (response?.data?.items) {
-            items = response.data.items;
-          } else if (response?.data && Array.isArray(response.data)) {
-            items = response.data;
-          } else if (response?.items) {
-            items = response.items;
-          }
-
-          this.products = items.map((product: any) => ({
-            id: product.id,
-            title: product.title || product.name,
-            name: product.name || product.title,
-            description: product.description || '',
-            price: product.price,
-            stock: product.stock ?? 0,
-            categoryId: product.categoryId ?? 0,
-            categoryName: product.categoryName || product.category || '',
-            category: product.category || product.categoryName || '',
-            imageUrl: product.imageUrl,
-            image: product.imageUrl || null,
-            thumbnail: product.imageUrl || null,
-            rating: product.rating ?? 0,
-            comparePrice: product.comparePrice,
-            isNew: !!product.isNew,
-            isSale: !!product.isSale,
-            isFeatured: !!product.isFeatured,
-            createdAt: product.createdAt || new Date().toISOString(),
-            updatedAt: product.updatedAt || new Date().toISOString(),
-            brand: product.brand || '',
-            reviewCount: product.reviewCount || 0,
-            tags: product.tags || [],
-            specifications: product.specifications || {}
-          }));
+          const payload: any = response?.data ?? {};
+          const items: any[] = Array.isArray(payload) ? payload : (payload.products ?? []);
+          this.products = items.map(normalizeProduct);
           this.loading = false;
           this.applyFilters();
         },

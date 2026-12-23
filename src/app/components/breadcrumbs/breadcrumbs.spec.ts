@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { RouterTestingModule } from '@angular/router/testing';
+import { provideRouter } from '@angular/router';
 import { BreadcrumbsComponent, BreadcrumbItem } from './breadcrumbs';
 
 describe('BreadcrumbsComponent', () => {
@@ -8,7 +8,8 @@ describe('BreadcrumbsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [BreadcrumbsComponent, RouterTestingModule]
+      imports: [BreadcrumbsComponent],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(BreadcrumbsComponent);

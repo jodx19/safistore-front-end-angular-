@@ -1,100 +1,45 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { AdminSidebarComponent } from '../admin-sidebar/admin-sidebar';
-import { NotificationService } from '../../services/notification.service';
+import { AdminLayoutComponent } from '../admin-layout/admin-layout';
 
+interface PlatformFact {
+  label: string;
+  value: string;
+  hint: string;
+}
+
+/**
+ * Settings overview. Store configuration (tax, shipping rates, currency) is
+ * defined server-side in PricingOptions and is intentionally not editable from
+ * this build, so every control here is read-only and clearly labelled.
+ */
 @Component({
   selector: 'app-admin-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, AdminSidebarComponent],
+  imports: [CommonModule, RouterModule, AdminLayoutComponent],
   templateUrl: './admin-settings.html',
-  styleUrls: ['./admin-settings.css']
+  styleUrls: ['./admin-settings.css'],
 })
 export class AdminSettingsComponent {
-  activeTab = 'general';
-  tabs = [
-    { id: 'general', label: 'General', icon: '⚙️' },
-    { id: 'shipping', label: 'Shipping', icon: '🚚' },
-    { id: 'payment', label: 'Payment', icon: '💳' },
-    { id: 'notifications', label: 'Notifications', icon: '🔔' },
-    { id: 'team', label: 'Team', icon: '👥' }
+  readonly pricingFacts: PlatformFact[] = [
+    { label: 'Currency', value: 'USD ($)', hint: 'All catalog prices, totals and order snapshots are stored in USD.' },
+    { label: 'Tax rate', value: '10%', hint: 'Applied to the subtotal after any coupon discount.' },
+    { label: 'Standard shipping', value: '$10.00', hint: '3–5 business days (estimate shown after checkout).' },
+    { label: 'Express shipping', value: '$15.00', hint: '1–2 business days (estimate shown after checkout).' },
   ];
 
-  // General
-  general = {
-    storeName: 'SafiStore',
-    storeEmail: 'contact@safistore.com',
-    currency: 'EGP',
-    timezone: 'Africa/Cairo',
-    language: 'en',
-    taxRate: 10
-  };
-
-  // Shipping zones
-  shippingZones = [
-    { id: 1, name: 'Domestic (US)', rate: 0, minOrder: 100, days: '5-7' },
-    { id: 2, name: 'Express (US)', rate: 9.99, minOrder: 0, days: '2-3' },
-    { id: 3, name: 'Overnight (US)', rate: 24.99, minOrder: 0, days: '1' },
-    { id: 4, name: 'International', rate: 19.99, minOrder: 0, days: '10-14' }
+  readonly paymentMethods: PlatformFact[] = [
+    { label: 'Cash on delivery', value: 'Available', hint: 'Customer pays in cash when the order arrives.' },
+    { label: 'Card on delivery', value: 'Available', hint: 'Customer pays by card on the delivery device.' },
+    { label: 'Online card gateway', value: 'Not connected', hint: 'No online payment provider is integrated in this build.' },
   ];
 
-  // Payment gateways
-  paymentGateways = [
-    { id: 'stripe', name: 'Stripe', description: 'Credit/Debit Cards', icon: '💳', enabled: true },
-    { id: 'paypal', name: 'PayPal', description: 'PayPal Wallet', icon: '🅿️', enabled: true },
-    { id: 'apple', name: 'Apple Pay', description: 'Touch ID / Face ID', icon: '🍎', enabled: false },
-    { id: 'google', name: 'Google Pay', description: 'Google Wallet', icon: '🔵', enabled: false }
+  readonly orderLifecycle: string[] = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+
+  readonly couponNotes: string[] = [
+    'Percentage or fixed-amount coupons with optional minimum order value.',
+    'Each coupon can have a usage limit and an expiry date.',
+    'Coupons are managed under Coupons and validated at checkout — the server always recalculates totals.',
   ];
-
-  // Notifications
-  notifications = {
-    newOrder: true,
-    orderShipped: true,
-    lowStock: true,
-    newCustomer: false,
-    abandonedCart: true,
-    reviewPosted: false,
-    refundRequest: true,
-    weeklyReport: true
-  };
-
-  // Team
-  teamMembers = [
-    { name: 'John Admin', email: 'john@safistore.com', role: 'Super Admin', avatar: 'JA', joinDate: '2024-01-01' },
-    { name: 'Sarah Manager', email: 'sarah@safistore.com', role: 'Manager', avatar: 'SM', joinDate: '2024-03-15' }
-  ];
-  inviteEmail = '';
-  inviteRole = 'Manager';
-
-  isSaving = false;
-
-  constructor(private notificationService: NotificationService) {}
-
-  saveGeneral(): void {
-    this.isSaving = true;
-    setTimeout(() => {
-      this.isSaving = false;
-      this.notificationService.showSuccess('✅ Settings saved successfully!');
-    }, 800);
-  }
-
-  sendInvite(): void {
-    if (!this.inviteEmail.includes('@')) {
-      this.notificationService.showError('❌ Please enter a valid email');
-      return;
-    }
-    this.notificationService.showSuccess(`✅ Invitation sent to ${this.inviteEmail}`);
-    this.inviteEmail = '';
-  }
-
-  toggleNotif(key: string): void {
-    const rec = this.notifications as Record<string, boolean>;
-    rec[key] = !rec[key];
-  }
-
-  notifOn(key: string): boolean {
-    return (this.notifications as Record<string, boolean>)[key];
-  }
 }

@@ -1,41 +1,22 @@
-import { Component, OnInit, OnDestroy, Input } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
-import { Subject, BehaviorSubject, takeUntil } from 'rxjs';
+import { Subject, takeUntil } from 'rxjs';
 import { Product } from '../../services/product';
-import { AuthService } from '../../services/auth.service';
 import { CartService } from '../../services/cart';
 import { NotificationService } from '../../services/notification.service';
-import { WishlistService } from '../../services/wishlist.service';
-import { SkeletonLoaderComponent } from '../skeleton-loader/skeleton-loader';
-import { EmptyStateComponent } from '../empty-state/empty-state';
-export interface WishlistItem {
-  id: number;
-  title: string;
-  price: number;
-  image: string;
-  addedAt: number;
-}
+import { WishlistService, WishlistItem } from '../../services/wishlist.service';
 
-/**
- * Wishlist Component
- * Manages user's wishlist via WishlistService
- */
 @Component({
   selector: 'app-wishlist',
   standalone: true,
-  imports: [
-    CommonModule,
-    RouterModule,
-    SkeletonLoaderComponent,
-    EmptyStateComponent
-  ],
+  imports: [CommonModule, RouterModule],
   templateUrl: './wishlist.html',
-  styleUrls: ['./wishlist.css']
+  styleUrls: ['./wishlist.css'],
 })
 export class WishlistComponent implements OnInit, OnDestroy {
-  @Input() compact = false; // Compact mode for header dropdown
-  wishlistItems: any[] = [];
+  @Input() compact = false;
+  wishlistItems: WishlistItem[] = [];
   loading = false;
   private destroy$ = new Subject<void>();
 
@@ -44,14 +25,16 @@ export class WishlistComponent implements OnInit, OnDestroy {
     private cartService: CartService,
     private notificationService: NotificationService,
     private router: Router
-  ) { }
+  ) {}
 
   ngOnInit(): void {
-    this.wishlistService.wishlistItems$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((items) => {
-        this.wishlistItems = items;
-      });
+    this.wishlistService.wishlistItems$.pipe(takeUntil(this.destroy$)).subscribe(items => {
+      this.wishlistItems = items;
+    });
+    this.wishlistService.isLoading$.pipe(takeUntil(this.destroy$)).subscribe(loading => {
+      this.loading = loading;
+    });
+    this.wishlistService.loadFromServer();
   }
 
   ngOnDestroy(): void {
@@ -59,84 +42,57 @@ export class WishlistComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  /**
-   * Add product to wishlist
-   */
-  addToWishlist(product: Product): void {
-    this.wishlistService.addToWishlist(product);
-  }
-
-  /**
-   * Remove product from wishlist
-   */
   removeFromWishlist(productId: number): void {
-    this.wishlistService.removeFromWishlist(productId);
+    this.wishlistService.removeFromWishlist(productId).pipe(takeUntil(this.destroy$)).subscribe();
   }
 
-  /**
-   * Check if product is in wishlist
-   */
-  isInWishlist(productId: number): boolean {
-    return this.wishlistService.isInWishlist(productId);
+  isInStock(item: WishlistItem): boolean {
+    return Number(item.stock ?? 0) > 0;
   }
 
-  /**
-   * Get wishlist count
-   */
-  getWishlistCount(): number {
-    return this.wishlistService.getWishlistCount();
-  }
-
-  /**
-   * Add wishlist item to cart
-   */
-  addToCartFromWishlist(item: any): void {
+  addToCartFromWishlist(item: WishlistItem): void {
+    if (!this.isInStock(item)) {
+      this.notificationService.showWarning('This product is out of stock.');
+      return;
+    }
     const product: Product = {
-      id: item.productId || item.id,
-      title: item.productTitle || item.title,
-      name: item.productTitle || item.title,
-      price: item.price,
+      id: item.productId,
+      title: item.productTitle,
+      name: item.productTitle,
       description: '',
-      image: item.productImage || item.image,
-      thumbnail: item.productImage || item.image,
-      imageUrl: item.productImage || item.image,
+      price: item.price,
+      comparePrice: item.comparePrice ?? undefined,
+      image: item.productImage,
+      thumbnail: item.productImage,
+      imageUrl: item.productImage,
+      images: item.productImage ? [item.productImage] : [],
       rating: 0,
-      stock: 100,
+      reviewCount: 0,
+      stock: item.stock,
+      inStock: item.stock > 0,
       category: '',
       categoryName: '',
       categoryId: 0,
+      variants: [],
       isNew: false,
-      isSale: false,
+      isSale: !!item.comparePrice && item.comparePrice > item.price,
       isFeatured: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      createdAt: item.addedAt || '',
+      updatedAt: item.addedAt || '',
     };
 
-    this.cartService.addToCart(product, 1).subscribe({
-      next: (success) => {
-        if (success) {
-          // Toast handled by CartService
-        }
-      },
-      error: (error) => {
-        console.error('Failed to add to cart:', error);
-        this.notificationService.showError('Failed to add item to cart');
-      }
-    });
+    this.cartService.addToCart(product, 1).subscribe();
   }
 
-  /**
-   * Navigate to product detail
-   */
   viewProduct(productId: number): void {
     this.router.navigate(['/products', productId]);
   }
 
-  /**
-   * Navigate to products page
-   */
   navigateToProducts(): void {
     this.router.navigate(['/products']);
   }
-}
 
+  trackByProductId(_index: number, item: WishlistItem): number {
+    return item.productId;
+  }
+}

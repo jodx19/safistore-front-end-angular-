@@ -1,17 +1,21 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { Subject, forkJoin, of, takeUntil, catchError, map } from 'rxjs';
 import { AdminLayoutComponent } from '../admin-layout/admin-layout';
+import { AdminClient, OrderClient, OrderDto, UserDto } from '../../api-client/api-client';
+import { AuthService } from '../../services/auth.service';
+import { NotificationService } from '../../services/notification.service';
 
-interface Customer {
+interface CustomerRow {
   id: number;
   name: string;
   email: string;
-  joinDate: string;
+  roles: string[];
+  joinDate?: string;
   orders: number;
   totalSpent: number;
-  status: 'active' | 'banned';
   avatar: string;
 }
 
@@ -20,32 +24,99 @@ interface Customer {
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule, AdminLayoutComponent],
   templateUrl: './manage-customers.html',
-  styleUrls: ['./manage-customers.css']
+  styleUrls: ['./manage-customers.css'],
 })
-export class ManageCustomersComponent {
+export class ManageCustomersComponent implements OnInit, OnDestroy {
+  customers: CustomerRow[] = [];
+  selectedCustomer: CustomerRow | null = null;
   searchQuery = '';
-  selectedCustomer: Customer | null = null;
+  loading = true;
+  error = '';
+  removingId: number | null = null;
 
-  customers: Customer[] = [
-    { id: 1, name: 'Alice Johnson', email: 'alice@example.com', joinDate: '2024-01-15', orders: 12, totalSpent: 2340.50, status: 'active', avatar: 'AJ' },
-    { id: 2, name: 'Bob Williams', email: 'bob@example.com', joinDate: '2024-02-20', orders: 8, totalSpent: 1560.00, status: 'active', avatar: 'BW' },
-    { id: 3, name: 'Carol Davis', email: 'carol@example.com', joinDate: '2024-03-05', orders: 3, totalSpent: 450.75, status: 'active', avatar: 'CD' },
-    { id: 4, name: 'David Martinez', email: 'david@example.com', joinDate: '2024-01-28', orders: 22, totalSpent: 5890.00, status: 'active', avatar: 'DM' },
-    { id: 5, name: 'Eva Thompson', email: 'eva@example.com', joinDate: '2023-12-10', orders: 0, totalSpent: 0, status: 'banned', avatar: 'ET' },
-    { id: 6, name: 'Frank Lee', email: 'frank@example.com', joinDate: '2024-04-01', orders: 5, totalSpent: 890.25, status: 'active', avatar: 'FL' },
-    { id: 7, name: 'Grace Kim', email: 'grace@example.com', joinDate: '2024-02-14', orders: 18, totalSpent: 3200.00, status: 'active', avatar: 'GK' },
-    { id: 8, name: 'Henry Brown', email: 'henry@example.com', joinDate: '2023-11-30', orders: 7, totalSpent: 1120.50, status: 'active', avatar: 'HB' },
-  ];
+  private destroy$ = new Subject<void>();
 
-  get filteredCustomers(): Customer[] {
-    if (!this.searchQuery.trim()) return this.customers;
-    const q = this.searchQuery.toLowerCase();
-    return this.customers.filter(c =>
-      c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)
+  constructor(
+    private adminClient: AdminClient,
+    private orderClient: OrderClient,
+    private authService: AuthService,
+    private notificationService: NotificationService
+  ) {}
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.error = '';
+
+    const users$ = this.adminClient.getUsers(1, 100);
+    const orders$ = this.orderClient.getAllOrders(1, 100).pipe(
+      map(res => res?.data?.orders ?? []),
+      catchError(() => of<OrderDto[]>([]))
+    );
+
+    forkJoin({ users: users$, orders: orders$ })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: ({ users, orders }) => {
+          const list: UserDto[] = users?.data?.users ?? [];
+          this.customers = list
+            .filter(u => (u.roles ?? []).some(r => r.toLowerCase() === 'customer'))
+            .map(u => this.toRow(u, orders ?? []));
+          this.loading = false;
+        },
+        error: err => {
+          this.loading = false;
+          this.error =
+            err?.error?.error?.message || err?.error?.message || 'Failed to load customers.';
+        },
+      });
+  }
+
+  private toRow(user: UserDto, orders: OrderDto[]): CustomerRow {
+    const own = orders.filter(o => o.userId === user.id);
+    const billable = own.filter(o => (o.status || '').toLowerCase() !== 'cancelled');
+    const name = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email;
+    return {
+      id: user.id,
+      name,
+      email: user.email,
+      roles: user.roles ?? [],
+      joinDate: user.createdAt,
+      orders: billable.length,
+      totalSpent: billable.reduce((sum, o) => sum + Number(o.totalAmount ?? 0), 0),
+      avatar: (user.firstName?.charAt(0) || user.email.charAt(0) || '?').toUpperCase(),
+    };
+  }
+
+  get filteredCustomers(): CustomerRow[] {
+    const q = this.searchQuery.trim().toLowerCase();
+    if (!q) return this.customers;
+    return this.customers.filter(
+      c => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)
     );
   }
 
-  openProfile(customer: Customer): void {
+  get activeCount(): number {
+    return this.customers.length;
+  }
+
+  get totalRevenue(): number {
+    return this.customers.reduce((sum, c) => sum + c.totalSpent, 0);
+  }
+
+  get totalOrders(): number {
+    return this.customers.reduce((sum, c) => sum + c.orders, 0);
+  }
+
+  openProfile(customer: CustomerRow): void {
     this.selectedCustomer = customer;
   }
 
@@ -53,22 +124,40 @@ export class ManageCustomersComponent {
     this.selectedCustomer = null;
   }
 
-  toggleBan(customer: Customer): void {
-    customer.status = customer.status === 'active' ? 'banned' : 'active';
-    if (this.selectedCustomer?.id === customer.id) {
-      this.selectedCustomer = { ...customer };
+  /** Account removal uses the admin delete-user endpoint. There is no separate ban/unban API. */
+  removeCustomer(customer: CustomerRow): void {
+    if (this.removingId !== null) return;
+    if (customer.email.toLowerCase() === (this.authService.currentUser?.email ?? '').toLowerCase()) {
+      this.notificationService.showWarning('You cannot remove your own account here.');
+      return;
     }
+    const ok = window.confirm(
+      `Permanently remove ${customer.name} (${customer.email})? Their account will no longer be able to sign in.`
+    );
+    if (!ok) return;
+
+    this.removingId = customer.id;
+    this.adminClient
+      .deleteUser(customer.id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.removingId = null;
+          this.customers = this.customers.filter(c => c.id !== customer.id);
+          if (this.selectedCustomer?.id === customer.id) this.selectedCustomer = null;
+          this.notificationService.showSuccess('Customer account removed.');
+        },
+        error: err => {
+          this.removingId = null;
+          this.notificationService.showError(
+            err?.error?.error?.message || err?.error?.message || 'Could not remove this customer.'
+          );
+        },
+      });
   }
 
-  formatDate(date: string): string {
+  formatDate(date?: string): string {
+    if (!date) return '—';
     return new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-  }
-
-  get totalRevenue(): number {
-    return this.customers.reduce((s, c) => s + c.totalSpent, 0);
-  }
-
-  get activeCount(): number {
-    return this.customers.filter(c => c.status === 'active').length;
   }
 }
