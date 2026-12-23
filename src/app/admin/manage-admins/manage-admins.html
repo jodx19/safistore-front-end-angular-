@@ -1,201 +1,122 @@
-<app-admin-layout pageTitle="Manage Admins" pageSubtitle="Access control and administrator accounts">
-  <div class="relative">
-    <!-- Background glow orbs -->
-    <div class="absolute w-[600px] h-[600px] rounded-full bg-[rgba(74,108,247,0.12)] 
-         blur-[120px] -top-48 -left-48 pointer-events-none animate-pulse-slow"></div>
-    <div class="absolute w-[500px] h-[500px] rounded-full bg-[rgba(106,61,232,0.1)] 
-         blur-[100px] top-1/2 -right-24 pointer-events-none animate-drift"></div>
+<app-admin-layout pageTitle="Administrators" pageSubtitle="Access control and administrator accounts">
 
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-      <div>
-        <h2 class="text-2xl font-black text-white">Manage Admins</h2>
-        <p class="text-sm text-slate-400 mt-1">Create admins and manage roles securely.</p>
-      </div>
-
-      <button
-        type="button"
-        (click)="showForm = !showForm"
-        class="bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white font-bold 
-               px-6 py-3 rounded-xl hover:opacity-90 transition-all 
-               shadow-[0_0_20px_rgba(108,79,246,0.4)] inline-flex items-center gap-2"
-      >
-        <svg *ngIf="!showForm" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-        </svg>
-        <svg *ngIf="showForm" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-        </svg>
-        {{ showForm ? 'Cancel' : 'Add New Admin' }}
-      </button>
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div>
+      <h2 class="text-xl font-bold text-white">Administrator accounts</h2>
+      <p class="text-sm text-[#94A3B8] mt-1">New accounts are created with the Admin role through the secured admin endpoint.</p>
     </div>
+    <button type="button" (click)="toggleForm()"
+            class="bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white font-bold px-5 py-2.5 rounded-xl hover:opacity-90 transition-all inline-flex items-center gap-2 text-sm">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" [attr.d]="showForm ? 'M6 18L18 6M6 6l12 12' : 'M12 4v16m8-8H4'" />
+      </svg>
+      {{ showForm ? 'Cancel' : 'Add administrator' }}
+    </button>
+  </div>
 
-    <!-- Success -->
-    <div *ngIf="success" class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-4 mb-6 flex items-start gap-3 border-l-4 border-l-[#10B981]">
-      <div class="w-10 h-10 rounded-xl bg-[#10B981]/15 flex items-center justify-center flex-shrink-0">
-        <svg class="w-5 h-5 text-[#10B981]" fill="currentColor" viewBox="0 0 20 20">
-          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-        </svg>
-      </div>
-      <div>
-        <p class="text-sm font-bold text-white">Success</p>
-        <p class="text-xs text-slate-400 mt-0.5">{{ success }}</p>
-      </div>
+  @if (success) {
+    <div class="rounded-2xl border border-[#10B981]/25 bg-[rgba(13,31,60,0.8)] border-l-4 border-l-[#10B981] p-4 mb-6" role="status">
+      <p class="text-sm text-[#6EE7B7]">{{ success }}</p>
     </div>
-
-    <!-- Error (red left border glassmorphism) -->
-    <div *ngIf="error" class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-4 mb-6 flex items-start gap-3 border-l-4 border-l-[#EF4444]">
-      <div class="w-10 h-10 rounded-xl bg-[#EF4444]/15 flex items-center justify-center flex-shrink-0">
-        <svg class="w-5 h-5 text-[#EF4444]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-        </svg>
-      </div>
-      <div>
-        <p class="text-sm font-bold text-white">Action required</p>
-        <p class="text-xs text-slate-400 mt-0.5">{{ error }}</p>
-      </div>
+  }
+  @if (error) {
+    <div class="rounded-2xl border border-[#EF4444]/25 bg-[rgba(13,31,60,0.8)] border-l-4 border-l-[#EF4444] p-4 mb-6" role="alert">
+      <p class="text-sm text-[#fca5a5]">{{ error }}</p>
     </div>
+  }
 
-    <!-- Add Admin Form -->
-    <div *ngIf="showForm" class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-6 mb-6">
-      <div class="flex items-center justify-between gap-4 mb-6">
-        <h3 class="text-lg font-black text-white">Add New Administrator</h3>
-        <span class="inline-flex items-center px-3 py-1 rounded-full bg-[#6C4FF6]/10 border border-[#6C4FF6]/20 text-[#6C4FF6] text-[10px] font-bold tracking-[0.2em] uppercase">
-          Admin
-        </span>
-      </div>
-
+  @if (showForm) {
+    <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] p-6 mb-6">
+      <h3 class="text-lg font-bold text-white mb-5">Add new administrator</h3>
       <form class="grid grid-cols-1 md:grid-cols-2 gap-4" (ngSubmit)="addNewAdmin()">
         <div class="md:col-span-2">
-          <label class="block text-slate-400 text-sm font-semibold mb-2">Email</label>
-          <input
-            type="email"
-            [(ngModel)]="newAdmin.email"
-            name="email"
-            class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                   placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                   focus:bg-white/10 transition-all"
-            placeholder="admin@example.com"
-          />
+          <label for="admin-email" class="block text-[#94A3B8] text-xs font-semibold mb-2">Email</label>
+          <input id="admin-email" type="email" [(ngModel)]="newAdmin.email" name="email" autocomplete="off"
+                 class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40"
+                 placeholder="admin@example.com" />
         </div>
-
         <div>
-          <label class="block text-slate-400 text-sm font-semibold mb-2">First Name</label>
-          <input
-            type="text"
-            [(ngModel)]="newAdmin.firstName"
-            name="firstName"
-            class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                   placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                   focus:bg-white/10 transition-all"
-            placeholder="John"
-          />
+          <label for="admin-first" class="block text-[#94A3B8] text-xs font-semibold mb-2">First name</label>
+          <input id="admin-first" type="text" [(ngModel)]="newAdmin.firstName" name="firstName" autocomplete="off"
+                 class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40"
+                 placeholder="First name" />
         </div>
-
         <div>
-          <label class="block text-slate-400 text-sm font-semibold mb-2">Last Name</label>
-          <input
-            type="text"
-            [(ngModel)]="newAdmin.lastName"
-            name="lastName"
-            class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                   placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                   focus:bg-white/10 transition-all"
-            placeholder="Doe"
-          />
+          <label for="admin-last" class="block text-[#94A3B8] text-xs font-semibold mb-2">Last name</label>
+          <input id="admin-last" type="text" [(ngModel)]="newAdmin.lastName" name="lastName" autocomplete="off"
+                 class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40"
+                 placeholder="Last name" />
         </div>
-
         <div class="md:col-span-2">
-          <label class="block text-slate-400 text-sm font-semibold mb-2">Password</label>
-          <input
-            type="password"
-            [(ngModel)]="newAdmin.password"
-            name="password"
-            class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                   placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                   focus:bg-white/10 transition-all"
-            placeholder="•••••••••"
-          />
+          <label for="admin-password" class="block text-[#94A3B8] text-xs font-semibold mb-2">Temporary password</label>
+          <input id="admin-password" type="password" [(ngModel)]="newAdmin.password" name="password" autocomplete="new-password"
+                 class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40"
+                 placeholder="At least 8 characters" />
+          <p class="text-[11px] text-[#94A3B8] mt-1.5">Share the password through a secure channel; the admin can change it from their profile.</p>
         </div>
-
         <div class="md:col-span-2 pt-2">
-          <button
-            type="submit"
-            [disabled]="loading"
-            class="w-full bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white font-bold 
-                   px-6 py-3 rounded-xl hover:opacity-90 transition-all 
-                   shadow-[0_0_20px_rgba(108,79,246,0.4)] disabled:opacity-50"
-          >
-            Create Admin Account
+          <button type="submit" [disabled]="saving" class="btn-primary w-full disabled:opacity-50">
+            {{ saving ? 'Creating…' : 'Create administrator account' }}
           </button>
         </div>
       </form>
     </div>
+  }
 
-    <!-- Info Alert -->
-    <div class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-4 mb-6 border-l-4 border-l-[#6C4FF6]">
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-xl bg-[#6C4FF6]/15 flex items-center justify-center flex-shrink-0">
-          <svg class="w-5 h-5 text-[#6C4FF6]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-          </svg>
-        </div>
-        <div>
-          <p class="text-sm font-bold text-white">Admin Creation Notice</p>
-          <p class="text-xs text-slate-400 mt-1">
-            Admin creation must go through the backend with secure authorization. This panel currently shows the backend notice/error message.
-          </p>
-        </div>
+  <div class="rounded-2xl border border-white/[0.07] bg-[rgba(13,31,60,0.8)] overflow-hidden">
+    @if (loading) {
+      <div class="p-6 space-y-4" aria-hidden="true">
+        @for (s of [1, 2, 3]; track s) {
+          <div class="h-12 rounded-xl skeleton-block"></div>
+        }
       </div>
-    </div>
-
-    <!-- Admins Table -->
-    <div class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl overflow-hidden">
+    } @else if (admins.length === 0) {
+      <div class="p-12 text-center">
+        <h3 class="text-lg font-bold text-white mb-1">No administrators found</h3>
+        <p class="text-sm text-[#94A3B8]">Administrator accounts will appear here.</p>
+      </div>
+    } @else {
       <div class="overflow-x-auto">
         <table class="w-full">
           <thead>
-            <tr class="border-b border-white/5">
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Email</th>
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Name</th>
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Role</th>
-              <th class="text-left py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Action</th>
+            <tr class="border-b border-white/[0.07]">
+              <th class="text-left py-4 px-6 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Email</th>
+              <th class="text-left py-4 px-6 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Name</th>
+              <th class="text-left py-4 px-6 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Roles</th>
+              <th class="text-left py-4 px-6 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Action</th>
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let admin of admins" class="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-              <td class="py-4 px-6 text-sm text-slate-300">{{ admin.email }}</td>
-              <td class="py-4 px-6 text-sm text-white">{{ admin.firstName }} {{ admin.lastName }}</td>
-              <td class="py-4 px-6">
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border bg-[#6C4FF6]/15 text-[#6C4FF6] border-[#6C4FF6]/30">
-                  Admin
-                </span>
-              </td>
-              <td class="py-4 px-6">
-                <button (click)="removeAdmin(admin.id, admin.email)" class="text-[#EF4444] hover:opacity-80 text-sm font-bold inline-flex items-center gap-2">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                  </svg>
-                  Remove
-                </button>
-              </td>
-            </tr>
-
-            <tr *ngIf="admins.length === 0">
-              <td colspan="4" class="px-6 py-12">
-                <div class="text-center">
-                  <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#6C4FF6]/10 border border-[#6C4FF6]/20 flex items-center justify-center">
-                    <svg class="w-8 h-8 text-[#6C4FF6]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                    </svg>
+            @for (admin of admins; track admin.id) {
+              <tr class="border-b border-white/[0.05] hover:bg-white/[0.02] transition-colors">
+                <td class="py-4 px-6 text-sm text-[#cbd5e1]">{{ admin.email }}</td>
+                <td class="py-4 px-6 text-sm text-white">{{ admin.firstName }} {{ admin.lastName }}</td>
+                <td class="py-4 px-6">
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (role of admin.roles; track role) {
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border"
+                            [ngClass]="role.toLowerCase() === 'admin'
+                              ? 'bg-[#6C4FF6]/15 text-[#b9a6ff] border-[#6C4FF6]/30'
+                              : 'bg-white/5 text-[#94A3B8] border-white/10'">
+                        {{ role }}
+                      </span>
+                    }
                   </div>
-                  <h3 class="text-xl font-black text-white mb-2">No Admins Found</h3>
-                  <p class="text-slate-400">There are no additional admin accounts configured.</p>
-                </div>
-              </td>
-            </tr>
+                </td>
+                <td class="py-4 px-6">
+                  <button type="button" (click)="removeAdmin(admin)"
+                          [disabled]="removingId === admin.id || isSelf(admin)"
+                          [attr.title]="isSelf(admin) ? 'You cannot remove your own account' : null"
+                          class="text-[#fca5a5] hover:opacity-80 text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed">
+                    {{ removingId === admin.id ? 'Removing…' : 'Remove' }}
+                  </button>
+                </td>
+              </tr>
+            }
           </tbody>
         </table>
       </div>
-    </div>
+    }
   </div>
+
 </app-admin-layout>

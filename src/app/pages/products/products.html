@@ -2,166 +2,170 @@
   <!-- Background Elements -->
   <div class="absolute w-[600px] h-[600px] rounded-full pointer-events-none bg-accent-purple/10 blur-[120px] -top-48 -left-48 animate-pulse-slow"></div>
   <div class="absolute w-[500px] h-[500px] rounded-full pointer-events-none bg-accent-blue/10 blur-[100px] top-1/2 -right-24 animate-drift"></div>
-  
-  <div class="absolute inset-0 pointer-events-none opacity-20"
-       style="background-image: radial-gradient(rgba(108,79,246,0.15) 1px, transparent 1px); background-size: 30px 30px;">
-  </div>
 
-  <div class="relative z-10 container mx-auto px-6 py-20">
+  <div class="relative z-10 max-w-[1240px] mx-auto px-6 py-16">
     <!-- Header -->
-    <header class="mb-16 text-center max-w-3xl mx-auto">
-      <app-badge variant="info" size="md" class="mb-6">
-        CURATED SELECTION
-      </app-badge>
-      <h1 class="text-[42px] md:text-[56px] font-display font-bold text-text-primary leading-[1.1] mb-6">
-        Our <span class="text-transparent bg-clip-text bg-gradient-to-r from-accent-purple to-accent-blue">Digital Gallery</span>
+    <header class="mb-12 text-center max-w-3xl mx-auto">
+      <app-badge variant="info" size="md" class="mb-5">LIVE CATALOG</app-badge>
+      <h1 class="text-[38px] md:text-[52px] font-display font-bold text-text-primary leading-[1.1] mb-4">
+        Browse the
+        <span class="text-transparent bg-clip-text bg-gradient-to-r from-accent-purple to-accent-blue">Catalog</span>
       </h1>
-      <p class="text-[17px] text-text-secondary leading-relaxed">
-        Explore a world of high-performance tech products, where innovation meets premium design in our meticulously crafted collection.
+      <p class="text-[16px] text-text-secondary leading-relaxed">
+        Search, filter and sort products straight from the live store inventory. Availability, pricing and variants update as the catalog changes.
       </p>
     </header>
 
     <!-- Filter Bar -->
-    <div class="sticky top-24 z-30 mb-12 p-2 card-glass flex flex-wrap items-center gap-4 transition-all duration-300">
-      <!-- Search Input -->
-      <div class="flex-1 min-w-[300px]">
-        <app-input
-          [(ngModel)]="searchQuery"
-          placeholder="Search products..."
-          type="text"
-          (ngModelChange)="onSearch()"
-        ></app-input>
-      </div>
-
-      <!-- Categories Dropdown -->
-      <div class="relative">
-        <select 
-          [(ngModel)]="selectedCategory" 
-          (change)="onCategoryChange()"
-          class="h-12 bg-bg-secondary/50 border border-border rounded-xl px-4 text-sm text-text-primary appearance-none outline-none focus:border-accent-purple focus:bg-bg-secondary/80 transition-all cursor-pointer min-w-[180px]"
-        >
-          @for (cat of categories; track cat) {
-            <option [value]="cat">{{ cat }}</option>
-          }
-        </select>
-      </div>
-
-      <!-- Sort Dropdown -->
-      <div class="relative">
-        <select 
-          [(ngModel)]="sortBy" 
-          (change)="onSortChange()"
-          class="h-12 bg-bg-secondary/50 border border-border rounded-xl px-4 text-sm text-text-primary appearance-none outline-none focus:border-accent-purple focus:bg-bg-secondary/80 transition-all cursor-pointer min-w-[150px]"
-        >
-          <option value="featured">Featured</option>
-          <option value="price-low">Price Low</option>
-          <option value="price-high">Price High</option>
-          <option value="rating">Rating</option>
-          <option value="newest">Newest</option>
-        </select>
-      </div>
-
-      <!-- In Stock Toggle -->
-      <div class="flex items-center gap-2">
-        <input 
-          type="checkbox" 
-          [(ngModel)]="inStockOnly"
-          (change)="applyFilters()"
-          class="w-4 h-4 text-accent-purple border-border rounded focus:ring-accent-purple"
-        >
-        <label class="text-sm text-text-secondary">In Stock Only</label>
-      </div>
-
-      <!-- Result Count Info -->
-      <div class="hidden lg:flex items-center px-4 h-12 border-l border-border ml-auto">
-        <span class="text-sm text-text-secondary">
-          Showing <span class="text-text-primary font-bold">{{ filteredProducts.length }}</span> products
-        </span>
-      </div>
-    </div>
-
-    <!-- Product Grid -->
-    <app-product-grid 
-      [products]="filteredProducts"
-      [loading]="loading"
-      [columns]="4"
-      [showWishlist]="true"
-      [showQuickView]="true"
-      (onWishlistToggle)="onAddToWishlist($event)"
-      (onImageLoadError)="onImageBroken($event)"
-    ></app-product-grid>
-
-    <!-- Empty State -->
-    @if (!loading && filteredProducts.length === 0) {
-      <div class="text-center py-20 card-glass">
-        <div class="w-20 h-20 bg-bg-secondary/20 rounded-full flex items-center justify-center mx-auto mb-6">
-          <svg class="w-10 h-10 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <section class="card-glass p-4 md:p-5 mb-8" aria-label="Product filters">
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Search -->
+        <div class="relative flex-1 min-w-[240px]">
+          <label for="products-search" class="sr-only">Search products</label>
+          <svg class="w-4 h-4 text-text-secondary absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
+          <input
+            id="products-search"
+            name="search"
+            type="search"
+            [(ngModel)]="searchQuery"
+            (ngModelChange)="onSearch()"
+            placeholder="Search products..."
+            autocomplete="off"
+            class="field-input !pl-10 w-full" />
         </div>
-        <h2 class="text-2xl font-display font-bold text-text-primary mb-2">No products found</h2>
-        <p class="text-text-secondary mb-8">Try adjusting your filters or search terms</p>
-        <app-button variant="secondary" (onClick)="searchQuery=''; selectedCategory='All'; onSearch()">
-          Reset Filters
-        </app-button>
+
+        <!-- Category -->
+        <div>
+          <label for="products-category" class="sr-only">Category</label>
+          <select id="products-category" [(ngModel)]="selectedCategory" (change)="onCategoryChange()" class="field-input min-w-[170px]">
+            <option value="All">All categories</option>
+            @for (cat of categories; track cat.id) {
+              <option [value]="cat.name">{{ cat.name }}</option>
+            }
+          </select>
+        </div>
+
+        <!-- Brand -->
+        <div>
+          <label for="products-brand" class="sr-only">Brand</label>
+          <input
+            id="products-brand"
+            name="brand"
+            type="text"
+            [(ngModel)]="selectedBrand"
+            (ngModelChange)="onBrandInput()"
+            placeholder="Brand"
+            autocomplete="off"
+            class="field-input w-[150px]" />
+        </div>
+
+        <!-- Sort -->
+        <div>
+          <label for="products-sort" class="sr-only">Sort by</label>
+          <select id="products-sort" [(ngModel)]="sortBy" (change)="onSortChange()" class="field-input min-w-[160px]">
+            <option value="featured">Featured</option>
+            <option value="price-low">Price: Low to High</option>
+            <option value="price-high">Price: High to Low</option>
+            <option value="rating">Top Rated</option>
+            <option value="newest">Newest</option>
+            <option value="title">Name A–Z</option>
+          </select>
+        </div>
       </div>
+
+      <div class="flex flex-wrap items-center gap-4 mt-4 pt-4 border-t border-border">
+        <div class="flex items-center gap-2">
+          <label for="products-min-price" class="text-xs text-text-secondary">Min $</label>
+          <input id="products-min-price" name="minPrice" type="number" min="0" [(ngModel)]="minPrice" (change)="onPriceChange()" placeholder="0" class="field-input !h-9 !w-24 text-sm" />
+          <label for="products-max-price" class="text-xs text-text-secondary ml-1">Max $</label>
+          <input id="products-max-price" name="maxPrice" type="number" min="0" [(ngModel)]="maxPrice" (change)="onPriceChange()" placeholder="Any" class="field-input !h-9 !w-24 text-sm" />
+        </div>
+
+        <label class="flex items-center gap-2 text-sm text-text-secondary cursor-pointer select-none">
+          <input type="checkbox" [(ngModel)]="inStockOnly" (change)="onFilterChange()" class="w-4 h-4 accent-[#6C4FF6]" />
+          In stock only
+        </label>
+
+        @if (hasActiveFilters) {
+          <button type="button" (click)="resetFilters()" class="text-xs font-semibold text-accent-purple hover:text-white transition-colors ml-auto">
+            Reset filters
+          </button>
+        }
+
+        <span class="text-sm text-text-secondary" [class.ml-auto]="!hasActiveFilters">
+          <span class="text-text-primary font-bold">{{ totalProducts }}</span> product{{ totalProducts === 1 ? '' : 's' }}
+        </span>
+      </div>
+    </section>
+
+    <!-- Error State -->
+    @if (error && !loading) {
+      <div class="card-glass p-10 text-center max-w-xl mx-auto">
+        <p class="text-text-secondary mb-5">{{ error }}</p>
+        <app-button variant="primary" (onClick)="loadProducts()">Try again</app-button>
+      </div>
+    } @else {
+      <!-- Product Grid -->
+      <app-product-grid
+        [products]="products"
+        [loading]="loading"
+        [columns]="4"
+        [showWishlist]="true"
+        [showQuickView]="true"
+        (onImageLoadError)="onImageBroken($event)">
+      </app-product-grid>
+
+      <!-- Empty State -->
+      @if (!loading && products.length === 0) {
+        <div class="text-center py-16 card-glass">
+          <div class="w-20 h-20 bg-bg-secondary/40 rounded-full flex items-center justify-center mx-auto mb-5">
+            <svg class="w-9 h-9 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <h2 class="text-2xl font-display font-bold text-text-primary mb-2">No products found</h2>
+          <p class="text-text-secondary mb-7">Try adjusting your filters or search terms.</p>
+          @if (hasActiveFilters) {
+            <app-button variant="secondary" (onClick)="resetFilters()">Reset Filters</app-button>
+          }
+        </div>
+      }
     }
 
-    <!-- ═══════════════════════════════════════════════════════════
-         Truncated Pagination
-         Shows: [Prev] [1] [2] [3] [4] [5] [...] [Last] [Next]
-    ════════════════════════════════════════════════════════════ -->
+    <!-- Pagination -->
     @if (totalPages > 1 && !loading && !error) {
-      <div class="mt-16 flex flex-col items-center gap-4">
+      <div class="mt-14 flex flex-col items-center gap-4">
         <p class="text-sm text-text-secondary">
-          Showing <span class="text-text-primary font-semibold">{{ (currentPage - 1) * pageSize + 1 }}</span>
-          –
-          <span class="text-text-primary font-semibold">{{ getPageEnd() }}</span>
-          of
-          <span class="text-text-primary font-semibold">{{ totalProducts }}</span>
-          products
+          Showing <span class="text-text-primary font-semibold">{{ getPageStart() }}</span>–<span class="text-text-primary font-semibold">{{ getPageEnd() }}</span>
+          of <span class="text-text-primary font-semibold">{{ totalProducts }}</span> products
         </p>
 
-        <nav class="flex items-center gap-2" aria-label="Product pagination">
-          <!-- Previous -->
-          <app-button
-            variant="secondary"
-            size="sm"
-            [disabled]="currentPage === 1"
-            (onClick)="goToPage(currentPage - 1)"
-          >
-            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-            </svg>
+        <nav class="flex flex-wrap items-center justify-center gap-2" aria-label="Product pagination">
+          <app-button variant="secondary" size="sm" [disabled]="currentPage === 1" (onClick)="goToPage(currentPage - 1)">
             Previous
           </app-button>
 
-          <!-- Page Numbers -->
           @for (page of getPaginationPages(); track $index) {
             @if (page === '...') {
-              <span class="px-3 py-2 text-text-secondary">...</span>
+              <span class="px-2 text-text-secondary" aria-hidden="true">…</span>
             } @else {
-              <app-button
-                [variant]="currentPage === page ? 'primary' : 'ghost'"
-                size="sm"
-                (onClick)="goToPage(+page)"
-              >
+              <button
+                type="button"
+                (click)="goToPage(+page)"
+                [attr.aria-current]="currentPage === page ? 'page' : null"
+                class="h-9 min-w-[36px] px-3 rounded-lg text-sm font-semibold transition-colors"
+                [ngClass]="currentPage === page
+                  ? 'bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white'
+                  : 'bg-white/5 border border-white/10 text-text-secondary hover:text-white hover:bg-white/10'">
                 {{ page }}
-              </app-button>
+              </button>
             }
           }
 
-          <!-- Next -->
-          <app-button
-            variant="secondary"
-            size="sm"
-            [disabled]="currentPage === totalPages"
-            (onClick)="goToPage(currentPage + 1)"
-          >
+          <app-button variant="secondary" size="sm" [disabled]="currentPage === totalPages" (onClick)="goToPage(currentPage + 1)">
             Next
-            <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-            </svg>
           </app-button>
         </nav>
       </div>

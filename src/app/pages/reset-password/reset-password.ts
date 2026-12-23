@@ -1,92 +1,105 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { Subject, takeUntil } from 'rxjs';
+import { AuthClient } from '../../api-client/api-client';
 import { NotificationService } from '../../services/notification.service';
-import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-reset-password',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './reset-password.html',
-  styleUrls: ['./reset-password.css']
+  styleUrls: ['./reset-password.css'],
 })
-export class ResetPasswordComponent implements OnInit {
-  email: string = '';
-  token: string = '';
-  newPassword: string = '';
-  confirmPassword: string = '';
-  loading: boolean = false;
-  isSuccess: boolean = false;
-  
+export class ResetPasswordComponent implements OnInit, OnDestroy {
+  email = '';
+  token = '';
+  newPassword = '';
+  confirmPassword = '';
+  loading = false;
+  isSuccess = false;
+  linkError = '';
+
+  private destroy$ = new Subject<void>();
+
   constructor(
     private route: ActivatedRoute,
     private router: Router,
-    private http: HttpClient,
+    private authClient: AuthClient,
     private notificationService: NotificationService
   ) {}
 
   ngOnInit(): void {
-    // Extract email and token from URL query params
-    this.route.queryParams.subscribe(params => {
-      this.email = params['email'] || '';
-      this.token = params['token'] || '';
-      
+    this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      this.email = `${params['email'] ?? ''}`.trim();
+      this.token = `${params['token'] ?? ''}`.trim();
+
       if (!this.email || !this.token) {
-        this.notificationService.showError('❌ Invalid or expired reset link');
-        setTimeout(() => this.router.navigate(['/forgot-password']), 3000);
+        this.linkError = 'This reset link is missing its email or token. Request a new link to continue.';
+        this.notificationService.showError('Invalid or incomplete reset link.');
+      } else {
+        this.linkError = '';
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   resetPassword(): void {
+    if (this.linkError) return;
     if (!this.validateForm()) return;
 
     this.loading = true;
-
-    const payload = {
-      email: this.email,
-      token: this.token,
-      newPassword: this.newPassword,
-      confirmPassword: this.confirmPassword
-    };
-
-    this.http.post(`${environment.apiUrl}/auth/reset-password`, payload).subscribe({
-      next: (response: any) => {
-        this.isSuccess = true;
-        this.notificationService.showSuccess('✅ Password reset successfully!');
-        setTimeout(() => this.router.navigate(['/auth/login']), 3000);
-      },
-      error: (error) => {
-        console.error('Reset password failed:', error);
-        const message = error?.error?.message || '❌ Failed to reset password';
-        this.notificationService.showError(message);
-        this.loading = false;
-      }
-    });
+    this.authClient
+      .resetPassword({
+        email: this.email,
+        token: this.token,
+        newPassword: this.newPassword,
+        confirmPassword: this.confirmPassword,
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: response => {
+          this.loading = false;
+          if (response?.success === false) {
+            this.notificationService.showError(response.message || 'Failed to reset password.');
+            return;
+          }
+          this.isSuccess = true;
+          this.notificationService.showSuccess('Password reset successfully.');
+          setTimeout(() => this.router.navigate(['/auth/login']), 2500);
+        },
+        error: error => {
+          this.loading = false;
+          const message =
+            error?.error?.errors?.[0] ||
+            error?.error?.message ||
+            'Failed to reset password. The link may have expired.';
+          this.notificationService.showError(message);
+        },
+      });
   }
 
   private validateForm(): boolean {
-    // Password validation - must match backend rules
     const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
-    
+
     if (!this.newPassword || this.newPassword.length < 8) {
-      this.notificationService.showError('Password must be at least 8 characters');
+      this.notificationService.showError('Password must be at least 8 characters.');
       return false;
     }
-
     if (!passwordRegex.test(this.newPassword)) {
-      this.notificationService.showError('Password must contain: uppercase letter, number, and special character');
+      this.notificationService.showError('Password must contain an uppercase letter, a number and a special character.');
       return false;
     }
-
     if (this.newPassword !== this.confirmPassword) {
-      this.notificationService.showError('Passwords do not match');
+      this.notificationService.showError('Passwords do not match.');
       return false;
     }
-
     return true;
   }
 

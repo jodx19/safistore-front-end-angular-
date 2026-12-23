@@ -1,147 +1,226 @@
+﻿import { Component, OnInit, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { Subject, takeUntil } from 'rxjs';
+import { AuthService } from '../../services/auth.service';
+import { NotificationService } from '../../services/notification.service';
+import {
+  CategoryDto,
+  CreateProductDto,
+  ProductClient,
+  ProductDto,
+  UpdateProductDto,
+} from '../../api-client/api-client';
+import { AdminLayoutComponent } from '../admin-layout/admin-layout';
 
-import { Component, OnInit, OnDestroy } from "@angular/core";
-import { CommonModule } from "@angular/common";
-import { FormsModule } from "@angular/forms";
-import { AuthService } from "../../services/auth.service";
-import { Router } from "@angular/router";
-import { ProductClient, ProductDto, CreateProductDto, UpdateProductDto } from "../../api-client/api-client";
-import { Subject, takeUntil } from "rxjs";
-import { AdminLayoutComponent } from "../admin-layout/admin-layout";
+function emptyProduct(): CreateProductDto {
+  return { title: '', price: 0, stock: 0, categoryId: 0, description: '', sku: '', brand: '', comparePrice: undefined, imageUrl: '' };
+}
 
 @Component({
-  selector: "app-manage-products",
+  selector: 'app-manage-products',
   standalone: true,
   imports: [CommonModule, FormsModule, AdminLayoutComponent],
-  templateUrl: "./manage-products.html",
-  styleUrls: ["./manage-products.css"],
+  templateUrl: './manage-products.html',
+  styleUrls: ['./manage-products.css'],
 })
 export class ManageProductsComponent implements OnInit, OnDestroy {
   products: ProductDto[] = [];
-  newProduct: CreateProductDto = { title: "", price: 0, stock: 0, categoryId: 1, description: "" };
-  categories: any[] = []; // Usually fetched from a category client
+  categories: CategoryDto[] = [];
+  newProduct: CreateProductDto = emptyProduct();
   showForm = false;
   loading = false;
-  error = "";
-  success = "";
+  saving = false;
+  deletingId: number | null = null;
+  error = '';
+  success = '';
   editingProduct: ProductDto | null = null;
+
   private destroy$ = new Subject<void>();
 
   constructor(
     private authService: AuthService,
     private router: Router,
-    private productClient: ProductClient
-  ) { }
+    private productClient: ProductClient,
+    private notificationService: NotificationService
+  ) {}
 
-  ngOnInit() {
+  ngOnInit(): void {
     if (!this.authService.isAdmin()) {
-      this.router.navigate(["/products"]);
+      this.router.navigate(['/products']);
       return;
     }
+    this.loadCategories();
     this.loadProducts();
   }
 
-  ngOnDestroy() {
+  ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
   }
 
-  loadProducts() {
-    this.loading = true;
-    this.productClient.getAll(1, 100)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (resp) => {
-          this.products = resp.data.products;
-          this.loading = false;
-        },
-        error: (err) => {
-          this.error = "Failed to load products";
-          this.loading = false;
-        }
-      });
+  private extractError(err: any, fallback: string): string {
+    const body = err?.error;
+    if (body?.error?.errors && typeof body.error.errors === 'object') {
+      const first = Object.values(body.error.errors)[0];
+      if (Array.isArray(first) && first.length) return String(first[0]);
+    }
+    return body?.error?.message || body?.message || body?.detail || fallback;
   }
 
-  addProduct() {
-    if (!this.newProduct.title || !this.newProduct.price) {
-      this.error = "Please fill in required fields";
-      return;
-    }
-
-    this.loading = true;
-    this.productClient.create(this.newProduct)
+  loadCategories(): void {
+    this.productClient
+      .getCategories()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: () => {
-          this.success = "Product added successfully!";
-          this.loadProducts();
-          this.cancelEdit();
-          setTimeout(() => (this.success = ""), 3000);
+        next: res => {
+          this.categories = res?.data ?? [];
+          if (!this.editingProduct && !this.newProduct.categoryId && this.categories.length > 0) {
+            this.newProduct.categoryId = this.categories[0].id;
+          }
         },
         error: () => {
-          this.error = "Failed to add product";
-          this.loading = false;
-        }
+          this.categories = [];
+        },
       });
   }
 
-  editProduct(product: ProductDto) {
+  loadProducts(): void {
+    this.loading = true;
+    this.error = '';
+    this.productClient
+      .getAll({ page: 1, pageSize: 100, sort: 'newest' })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: resp => {
+          this.products = resp?.data?.products ?? [];
+          this.loading = false;
+        },
+        error: err => {
+          this.error = this.extractError(err, 'Failed to load products.');
+          this.loading = false;
+        },
+      });
+  }
+
+  toggleForm(): void {
+    if (this.showForm) {
+      this.cancelEdit();
+    } else {
+      this.editingProduct = null;
+      this.newProduct = emptyProduct();
+      if (this.categories.length > 0) this.newProduct.categoryId = this.categories[0].id;
+      this.showForm = true;
+    }
+  }
+
+  private validate(): string | null {
+    const p = this.newProduct;
+    if (!p.title?.trim()) return 'Product name is required.';
+    if (!(Number(p.price) > 0)) return 'Price must be greater than 0.';
+    if (!(Number(p.stock) >= 0) || !Number.isFinite(Number(p.stock))) return 'Stock must be 0 or more.';
+    if (!p.categoryId) return 'Please choose a category.';
+    if (!p.description?.trim()) return 'Description is required.';
+    if (p.comparePrice != null && Number(p.comparePrice) > 0 && Number(p.comparePrice) <= Number(p.price)) {
+      return 'Compare-at price must be higher than the regular price.';
+    }
+    return null;
+  }
+
+  private payload(): CreateProductDto {
+    const p = this.newProduct;
+    return {
+      title: p.title.trim(),
+      description: p.description.trim(),
+      price: Number(p.price),
+      stock: Math.trunc(Number(p.stock)),
+      categoryId: Number(p.categoryId),
+      sku: p.sku?.trim() || undefined,
+      brand: p.brand?.trim() || undefined,
+      comparePrice: p.comparePrice != null && Number(p.comparePrice) > 0 ? Number(p.comparePrice) : undefined,
+      imageUrl: p.imageUrl?.trim() || undefined,
+    };
+  }
+
+  save(): void {
+    if (this.saving) return;
+    const problem = this.validate();
+    if (problem) {
+      this.error = problem;
+      return;
+    }
+    this.error = '';
+    this.success = '';
+    this.saving = true;
+
+    const body = this.payload();
+    const request$ = this.editingProduct
+      ? this.productClient.update(this.editingProduct.id, body as UpdateProductDto)
+      : this.productClient.create(body);
+
+    request$.pipe(takeUntil(this.destroy$)).subscribe({
+      next: () => {
+        this.saving = false;
+        this.success = this.editingProduct ? 'Product updated successfully.' : 'Product published successfully.';
+        this.notificationService.showSuccess(this.success);
+        this.cancelEdit();
+        this.loadProducts();
+      },
+      error: err => {
+        this.saving = false;
+        this.error = this.extractError(err, 'Could not save the product.');
+      },
+    });
+  }
+
+  editProduct(product: ProductDto): void {
     this.editingProduct = product;
     this.newProduct = {
       title: product.title,
+      description: product.description,
       price: product.price,
       stock: product.stock,
       categoryId: product.categoryId,
-      description: product.description,
-      imageUrl: product.imageUrl
+      sku: product.sku ?? '',
+      brand: product.brand ?? '',
+      comparePrice: product.comparePrice,
+      imageUrl: product.imageUrl ?? '',
     };
+    this.error = '';
+    this.success = '';
     this.showForm = true;
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  saveEdit() {
-    if (this.editingProduct) {
-      this.loading = true;
-      const updateDto: UpdateProductDto = { ...this.newProduct };
-      this.productClient.update(this.editingProduct.id, updateDto)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: () => {
-            this.success = "Product updated successfully!";
-            this.loadProducts();
-            this.cancelEdit();
-            setTimeout(() => (this.success = ""), 3000);
-          },
-          error: () => {
-            this.error = "Failed to update product";
-            this.loading = false;
-          }
-        });
-    }
-  }
-
-  cancelEdit() {
+  cancelEdit(): void {
     this.editingProduct = null;
-    this.newProduct = { title: "", price: 0, stock: 0, categoryId: 1, description: "" };
+    this.newProduct = emptyProduct();
+    if (this.categories.length > 0) this.newProduct.categoryId = this.categories[0].id;
     this.showForm = false;
-    this.error = "";
-    this.loading = false;
+    this.saving = false;
   }
 
-  deleteProduct(id: number) {
-    if (confirm("Are you sure you want to delete this product?")) {
-      this.loading = true;
-      this.productClient.delete(id)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: () => {
-            this.success = "Product deleted successfully!";
-            this.loadProducts();
-            setTimeout(() => (this.success = ""), 3000);
-          },
-          error: () => {
-            this.error = "Failed to delete product";
-            this.loading = false;
-          }
-        });
-    }
+  deleteProduct(product: ProductDto): void {
+    if (this.deletingId !== null) return;
+    if (!window.confirm(`Delete "${product.title}"? Products referenced by existing orders may be kept by the server.`)) return;
+
+    this.deletingId = product.id;
+    this.error = '';
+    this.productClient
+      .delete(product.id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.deletingId = null;
+          this.success = 'Product deleted.';
+          this.notificationService.showSuccess('Product deleted.');
+          this.products = this.products.filter(p => p.id !== product.id);
+        },
+        error: err => {
+          this.deletingId = null;
+          this.error = this.extractError(err, 'Could not delete the product.');
+        },
+      });
   }
 }

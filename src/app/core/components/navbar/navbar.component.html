@@ -1,4 +1,4 @@
-<nav class="fixed top-0 left-0 w-full z-[100] transition-all duration-300 h-[70px] flex items-center"
+﻿<nav class="fixed top-0 left-0 w-full z-[100] transition-all duration-300 h-[70px] flex items-center"
      [class.scrolled]="isScrolled">
   <div class="max-w-[1200px] w-full mx-auto px-6 flex items-center justify-between">
     
@@ -22,8 +22,8 @@
     <!-- Right: Actions -->
     <div class="flex items-center gap-4">
       
-      <!-- Search (Triggers Overlay) -->
-      <button class="text-white/60 hover:text-white p-2 transition-colors">
+      <!-- Search (inline bar) -->
+      <button type="button" (click)="toggleSearch()" aria-label="Search products" [attr.aria-expanded]="searchOpen" class="text-white/60 hover:text-white p-2 transition-colors">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
@@ -31,7 +31,7 @@
 
       <!-- Notifications (Bell) -->
       <div class="relative notification-container hidden sm:block">
-        <button (click)="toggleNotifications()" class="text-white/60 hover:text-white p-2 relative transition-colors">
+        <button type="button" (click)="toggleNotifications()" aria-label="Notifications" [attr.aria-expanded]="showNotifications" class="text-white/60 hover:text-white p-2 relative transition-colors">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
           </svg>
@@ -86,7 +86,7 @@
       </div>
 
       <!-- Wishlist -->
-      <a routerLink="/wishlist" class="relative text-white/60 hover:text-[#EF4444] p-2 transition-colors hidden sm:block">
+      <a routerLink="/wishlist" aria-label="Wishlist" class="relative text-white/60 hover:text-[#EF4444] p-2 transition-colors hidden sm:block">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
         </svg>
@@ -97,8 +97,8 @@
         }
       </a>
 
-      <!-- Cart (Triggers Drawer in future, currently routes to /cart) -->
-      <a routerLink="/cart" class="relative text-white/60 hover:text-white p-2 transition-colors">
+      <!-- Cart (opens slide-over drawer) -->
+      <button type="button" (click)="openCart($event)" aria-label="Open cart" class="relative text-white/60 hover:text-white p-2 transition-colors">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
         </svg>
@@ -107,7 +107,7 @@
             {{ cartCount$ | async }}
           </span>
         }
-      </a>
+      </button>
 
       <!-- Auth -->
       <div class="hidden sm:flex items-center gap-4 ml-2">
@@ -165,7 +165,7 @@
       </div>
 
       <!-- Mobile Toggle -->
-      <button class="md:hidden text-white/60 hover:text-white p-2" (click)="toggleMenu()">
+      <button type="button" aria-label="Toggle navigation menu" [attr.aria-expanded]="isMenuOpen" class="md:hidden text-white/60 hover:text-white p-2" (click)="toggleMenu()">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" [attr.d]="isMenuOpen ? 'M6 18L18 6M6 6l12 12' : 'M4 6h16M4 12h16m-7 6h7' " />
         </svg>
@@ -177,30 +177,47 @@
   @if (isMenuOpen) {
     <div class="fixed inset-0 top-[70px] z-[99] bg-[#050B18]/95 backdrop-blur-2xl md:hidden overflow-y-auto">
       <div class="flex flex-col gap-4 p-8 items-center">
-        <a routerLink="/" (click)="toggleMenu()" class="text-xl font-bold text-white py-2">Home</a>
-        <a routerLink="/products" (click)="toggleMenu()" class="text-xl font-bold text-white py-2">Products</a>
-        <a routerLink="/track" (click)="toggleMenu()" class="text-xl font-bold text-white py-2">Track Order</a>
-        <a routerLink="/about" (click)="toggleMenu()" class="text-xl font-bold text-white py-2">About</a>
+        <a routerLink="/" (click)="closeMenu()" class="text-xl font-bold text-white py-2">Home</a>
+        <a routerLink="/products" (click)="closeMenu()" class="text-xl font-bold text-white py-2">Products</a>
+        <a routerLink="/track" (click)="closeMenu()" class="text-xl font-bold text-white py-2">Track Order</a>
+        <a routerLink="/about" (click)="closeMenu()" class="text-xl font-bold text-white py-2">About</a>
         
         <div class="w-full h-px bg-white/10 my-4"></div>
 
         @if (currentUser$ | async; as user) {
           <div class="w-full space-y-3">
             @if (isAdmin) {
-              <a routerLink="/admin/dashboard" (click)="toggleMenu()" class="w-full h-12 flex items-center justify-center rounded-xl bg-[rgba(108,79,246,0.1)] text-[#6C4FF6] font-bold border border-[rgba(108,79,246,0.2)]">Admin Dashboard</a>
+              <a routerLink="/admin/dashboard" (click)="closeMenu()" class="w-full h-12 flex items-center justify-center rounded-xl bg-[rgba(108,79,246,0.1)] text-[#6C4FF6] font-bold border border-[rgba(108,79,246,0.2)]">Admin Dashboard</a>
             }
-            <a routerLink="/profile" (click)="toggleMenu()" class="w-full h-12 flex items-center justify-center rounded-xl border border-white/10 text-white font-medium hover:bg-white/5">My Profile</a>
-            <a routerLink="/orders" (click)="toggleMenu()" class="w-full h-12 flex items-center justify-center rounded-xl border border-white/10 text-white font-medium hover:bg-white/5">My Orders</a>
-            <a routerLink="/wishlist" (click)="toggleMenu()" class="w-full h-12 flex items-center justify-center rounded-xl border border-white/10 text-white font-medium hover:bg-white/5">Wishlist</a>
+            <a routerLink="/profile" (click)="closeMenu()" class="w-full h-12 flex items-center justify-center rounded-xl border border-white/10 text-white font-medium hover:bg-white/5">My Profile</a>
+            <a routerLink="/orders" (click)="closeMenu()" class="w-full h-12 flex items-center justify-center rounded-xl border border-white/10 text-white font-medium hover:bg-white/5">My Orders</a>
+            <a routerLink="/wishlist" (click)="closeMenu()" class="w-full h-12 flex items-center justify-center rounded-xl border border-white/10 text-white font-medium hover:bg-white/5">Wishlist</a>
             <button (click)="logout(); toggleMenu()" class="w-full h-12 flex items-center justify-center rounded-xl bg-[rgba(239,68,68,0.1)] text-[#EF4444] font-bold border border-[rgba(239,68,68,0.2)] mt-2">Logout</button>
           </div>
         } @else {
           <div class="w-full space-y-3">
-            <a routerLink="/auth/login" (click)="toggleMenu()" class="w-full h-12 flex items-center justify-center rounded-xl border border-white/10 text-white font-medium">Login</a>
-            <a routerLink="/auth/register" (click)="toggleMenu()" class="w-full h-12 flex items-center justify-center rounded-xl bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white font-bold">Sign Up</a>
+            <a routerLink="/auth/login" (click)="closeMenu()" class="w-full h-12 flex items-center justify-center rounded-xl border border-white/10 text-white font-medium">Login</a>
+            <a routerLink="/auth/register" (click)="closeMenu()" class="w-full h-12 flex items-center justify-center rounded-xl bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white font-bold">Sign Up</a>
           </div>
         }
       </div>
+    </div>
+  }
+  <!-- Search bar -->
+  @if (searchOpen) {
+    <div class="absolute top-full left-0 w-full bg-[#0A1628]/95 backdrop-blur-xl border-b border-white/10">
+      <form class="max-w-[1200px] mx-auto px-6 py-4 flex items-center gap-3" (ngSubmit)="submitSearch()" role="search">
+        <label for="navbar-search" class="sr-only">Search products</label>
+        <svg class="w-5 h-5 text-[#94A3B8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input id="navbar-search" name="q" [(ngModel)]="searchQuery" type="search" placeholder="Search products, brands and categories..."
+               class="flex-1 bg-transparent text-white placeholder-slate-500 outline-none text-base" autocomplete="off" />
+        <button type="submit" class="btn-primary !h-10 !px-5 text-sm">Search</button>
+        <button type="button" (click)="toggleSearch()" aria-label="Close search" class="text-[#94A3B8] hover:text-white p-2">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </form>
     </div>
   }
 </nav>

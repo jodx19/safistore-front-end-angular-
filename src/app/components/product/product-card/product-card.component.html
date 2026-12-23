@@ -1,114 +1,154 @@
-<div 
-  class="card-glass group cursor-pointer transition-all duration-300 hover:shadow-glow hover:-translate-y-1"
+<article
+  class="card-glass group cursor-pointer transition-all duration-300 hover:shadow-glow hover:-translate-y-1 flex flex-col overflow-hidden"
   (click)="navigateToProduct()"
->
-  <!-- Product Image Container -->
-  <div class="relative overflow-hidden rounded-t-2xl">
-    <img 
-      [src]="product.thumbnail" 
-      [alt]="product.name"
-      class="w-full h-48 object-cover transition-transform duration-500 group-hover:scale-110"
-      loading="lazy"
-      (error)="onImageError($event)"
-    />
-    
-    <!-- Overlay on Hover -->
-    <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-      <div class="absolute bottom-4 left-4 right-4">
-        <button 
-          *ngIf="showQuickView"
-          class="w-full btn-primary text-sm"
-          (click)="navigateToProduct()"
-        >
-          Quick View
+  (keydown.enter)="navigateToProduct()"
+  tabindex="0"
+  role="link"
+  [attr.aria-label]="product.title">
+
+  <!-- Image -->
+  <div class="relative overflow-hidden w-full aspect-[4/3] bg-[#0A1628]">
+    @if (primaryImage) {
+      <img
+        [src]="primaryImage"
+        [alt]="product.title"
+        class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+        loading="lazy"
+        (error)="onImageError($event)" />
+    } @else {
+      <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-500 bg-gradient-to-br from-[#0D1F3C] to-[#0A1628]">
+        <svg class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        <span class="text-xs font-medium">{{ categoryName }}</span>
+      </div>
+    }
+
+    <!-- Hover overlay -->
+    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
+    @if (showQuickView) {
+      <div class="absolute bottom-3 left-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+        <button
+          type="button"
+          class="w-full h-10 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 text-white text-sm font-semibold hover:bg-white/20 transition-colors"
+          (click)="navigateToProduct(); $event.stopPropagation()"
+          [attr.aria-label]="'View details for ' + product.title">
+          Quick view
         </button>
       </div>
-    </div>
+    }
 
     <!-- Badges -->
-    <div class="absolute top-4 left-4 flex flex-col gap-2">
-      <app-badge variant="info" size="sm">
-        {{ product.category }}
-      </app-badge>
-      
-      <app-badge 
-        *ngIf="product.isNew" 
-        variant="success" 
-        size="sm"
-      >
-        New
-      </app-badge>
-      
-      <app-badge 
-        *ngIf="product.isSale" 
-        variant="error" 
-        size="sm"
-      >
-        -{{ discountPercentage }}%
-      </app-badge>
+    <div class="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
+      <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0D1F3C]/85 backdrop-blur-sm border border-white/10 text-[#cbd5e1] max-w-[160px] truncate">
+        {{ categoryName }}
+      </span>
+      @if (product.isNew) {
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#10B981]/20 text-[#6ee7b7] border border-[#10B981]/30">New</span>
+      }
+      @if (discountPercentage > 0) {
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#EF4444]/20 text-[#fca5a5] border border-[#EF4444]/30">-{{ discountPercentage }}%</span>
+      }
+      @if (!inStock) {
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#050B18]/90 text-[#94A3B8] border border-white/10">Sold out</span>
+      }
     </div>
 
-    <!-- Wishlist Button -->
-    <button 
-      *ngIf="showWishlist"
-      class="absolute top-4 right-4 p-2 rounded-full bg-bg-card/80 backdrop-blur-sm border border-border hover:bg-accent-purple/20 transition-colors duration-300"
-      (click)="toggleWishlist($event)"
-      [attr.aria-label]="isInWishlist ? 'Remove from wishlist' : 'Add to wishlist'"
-    >
-      <svg 
-        class="w-5 h-5 transition-colors duration-300"
-        [class.text-accent-purple]="isInWishlist"
-        [class.text-text-secondary]="!isInWishlist"
-        fill="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-      </svg>
-    </button>
+    <!-- Wishlist -->
+    @if (showWishlist) {
+      <button
+        type="button"
+        class="absolute top-3 right-3 w-9 h-9 rounded-full bg-[#0D1F3C]/85 backdrop-blur-sm border border-white/10 flex items-center justify-center hover:bg-[#6C4FF6]/25 transition-colors"
+        (click)="toggleWishlist($event)"
+        [attr.aria-label]="isInWishlist ? 'Remove ' + product.title + ' from wishlist' : 'Add ' + product.title + ' to wishlist'"
+        [attr.aria-pressed]="isInWishlist">
+        <svg
+          class="w-[18px] h-[18px] transition-colors duration-300"
+          [ngClass]="isInWishlist ? 'text-[#6C4FF6]' : 'text-[#94A3B8]'"
+          fill="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+        </svg>
+      </button>
+    }
   </div>
 
-  <!-- Product Info -->
-  <div class="p-6">
-    <!-- Product Name -->
-    <h3 class="text-text-primary font-semibold text-lg mb-2 line-clamp-2 group-hover:text-accent-purple transition-colors duration-300">
-      {{ product.name }}
+  <!-- Info -->
+  <div class="p-5 flex flex-col flex-1">
+    <div class="flex items-center justify-between gap-2 mb-1.5">
+      @if (product.brand) {
+        <span class="text-[11px] uppercase tracking-wider text-[#94A3B8] font-semibold truncate">{{ product.brand }}</span>
+      } @else {
+        <span></span>
+      }
+      <span class="flex items-center gap-1 text-xs text-[#F59E0B] shrink-0" aria-hidden="true">
+        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.05 2.93c.3-.92 1.6-.92 1.9 0l1.5 4.62h4.86c.97 0 1.37 1.24.59 1.81l-3.93 2.86 1.5 4.62c.3.92-.75 1.69-1.54 1.12L10 15.1l-3.93 2.86c-.79.57-1.84-.2-1.54-1.12l1.5-4.62-3.93-2.86c-.78-.57-.38-1.81.59-1.81h4.86l1.5-4.62z"/></svg>
+        {{ product.rating | number:'1.1-1' }}
+        @if (product.reviewCount) {
+          <span class="text-[#64748b]">({{ product.reviewCount }})</span>
+        }
+      </span>
+    </div>
+
+    <h3 class="text-white font-semibold text-[15px] leading-snug mb-3 line-clamp-2 group-hover:text-[#b9a6ff] transition-colors duration-300 min-h-[2.6em]">
+      {{ product.title }}
     </h3>
 
-    <!-- Rating and Reviews -->
-    <div class="flex items-center gap-2 mb-3">
-      <app-rating [rating]="product.rating" [showCount]="true" [reviewCount]="product.reviewCount ?? 0" size="sm" [readonly]="true"></app-rating>
-    </div>
+    <!-- Variants -->
+    @if (hasVariants) {
+      <div class="flex flex-wrap gap-1.5 mb-3" role="group" [attr.aria-label]="'Variants of ' + product.title">
+        @for (v of product.variants; track v.id) {
+          <button
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors disabled:cursor-not-allowed"
+            [ngClass]="selectedVariant?.id === v.id
+              ? 'bg-[#6C4FF6]/25 border-[#6C4FF6]/60 text-white'
+              : 'border-white/10 text-[#94A3B8] hover:border-[#6C4FF6]/40'
+              "
+            [class.opacity-50]="v.stock === 0"
+            [disabled]="v.stock === 0"
+            (click)="selectVariant(v, $event)"
+            [attr.aria-pressed]="selectedVariant?.id === v.id"
+            [attr.title]="v.stock === 0 ? v.name + ' (out of stock)' : v.name + ' · $' + v.price">
+            {{ v.name }}
+          </button>
+        }
+      </div>
+    }
 
     <!-- Price -->
-    <div class="flex items-center gap-3 mb-4">
-      <span class="text-2xl font-bold text-accent-purple">
-        ${{ product.price }}
-      </span>
-      <span 
-        *ngIf="product.comparePrice && product.comparePrice > product.price"
-        class="text-lg text-text-secondary line-through"
-      >
-        ${{ product.comparePrice }}
-      </span>
+    <div class="flex items-baseline gap-2 mb-2">
+      <span class="text-xl font-extrabold text-[#b9a6ff]">${{ product.price | number:'1.2-2' }}</span>
+      @if (product.comparePrice && product.comparePrice > product.price) {
+        <span class="text-sm text-[#64748b] line-through">${{ product.comparePrice | number:'1.2-2' }}</span>
+      }
     </div>
 
-    <!-- Stock Status -->
+    <!-- Stock -->
     <div class="mb-4">
-      <span class="text-sm font-medium" [ngClass]="stockStatusClass">
-        {{ stockStatus }}
-      </span>
+      <span class="text-xs font-semibold" [ngClass]="stockStatusClass">{{ stockStatus }}</span>
     </div>
 
-    <!-- Action Button -->
-    <button 
-      class="w-full btn-primary"
-      [disabled]="product.stock === 0"
-      (click)="addToCart(); $event.stopPropagation()"
-    >
-      <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path>
-      </svg>
-      {{ product.stock === 0 ? 'Out of Stock' : 'Add to Cart' }}
+    <!-- CTA -->
+    <button
+      type="button"
+      class="mt-auto w-full h-11 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all"
+      [ngClass]="inStock
+        ? 'bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white hover:shadow-[0_8px_24px_rgba(108,79,246,0.45)] hover:-translate-y-0.5'
+        : 'bg-white/5 border border-white/10 text-[#94A3B8] cursor-not-allowed'"
+      [disabled]="!inStock || adding"
+      (click)="addToCart($event)"
+      [attr.aria-label]="inStock ? 'Add ' + product.title + ' to cart' : product.title + ' is out of stock'">
+      @if (!inStock) {
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 12H6" /></svg>
+        Out of Stock
+      } @else {
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+        </svg>
+        {{ adding ? 'Adding…' : 'Add to Cart' }}
+      }
     </button>
   </div>
-</div>
+</article>

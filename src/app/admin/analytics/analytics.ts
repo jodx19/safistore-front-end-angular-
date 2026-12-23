@@ -1,80 +1,129 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { Subject, takeUntil } from 'rxjs';
 import { AdminLayoutComponent } from '../admin-layout/admin-layout';
+import { AdminClient, AdminDashboardSummaryDto, RevenuePointDto } from '../../api-client/api-client';
+
+type RangeValue = '7d' | '30d' | '90d' | '1y';
 
 @Component({
   selector: 'app-analytics',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, AdminLayoutComponent],
+  imports: [CommonModule, RouterModule, AdminLayoutComponent],
   templateUrl: './analytics.html',
-  styleUrls: ['./analytics.css']
+  styleUrls: ['./analytics.css'],
 })
-export class AnalyticsComponent implements OnInit {
-  selectedRange = '30d';
-  ranges = [
+export class AnalyticsComponent implements OnInit, OnDestroy {
+  selectedRange: RangeValue = '30d';
+  readonly ranges: { label: string; value: RangeValue }[] = [
     { label: '7 Days', value: '7d' },
     { label: '30 Days', value: '30d' },
     { label: '90 Days', value: '90d' },
-    { label: '1 Year', value: '1y' }
+    { label: '12 Months', value: '1y' },
   ];
 
-  // Revenue chart data (mock — last 12 months)
-  revenueData = [
-    { month: 'Jun', value: 8400, orders: 120 },
-    { month: 'Jul', value: 11200, orders: 158 },
-    { month: 'Aug', value: 9800, orders: 134 },
-    { month: 'Sep', value: 13500, orders: 192 },
-    { month: 'Oct', value: 15200, orders: 210 },
-    { month: 'Nov', value: 19800, orders: 278 },
-    { month: 'Dec', value: 24600, orders: 345 },
-    { month: 'Jan', value: 18200, orders: 252 },
-    { month: 'Feb', value: 14400, orders: 198 },
-    { month: 'Mar', value: 17800, orders: 240 },
-    { month: 'Apr', value: 21000, orders: 290 },
-    { month: 'May', value: 24590, orders: 334 }
-  ];
+  summary: AdminDashboardSummaryDto | null = null;
+  loading = true;
+  error = '';
+  private destroy$ = new Subject<void>();
+
+  constructor(private adminClient: AdminClient) {}
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.error = '';
+    this.adminClient
+      .getSummary()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: res => {
+          this.summary = res?.data ?? null;
+          this.loading = false;
+        },
+        error: () => {
+          this.loading = false;
+          this.error = 'Could not load analytics data.';
+        },
+      });
+  }
+
+  selectRange(range: RangeValue): void {
+    this.selectedRange = range;
+  }
+
+  /** Chart series for the selected range, sourced from real orders. */
+  get revenueData(): RevenuePointDto[] {
+    const s = this.summary;
+    if (!s) return [];
+    if (this.selectedRange === '1y') {
+      return s.revenueByMonth ?? [];
+    }
+    const days = this.selectedRange === '7d' ? 7 : this.selectedRange === '30d' ? 30 : 90;
+    const series = s.revenueByDay ?? [];
+    return series.length > days ? series.slice(series.length - days) : series;
+  }
+
+  get chartSubtitle(): string {
+    switch (this.selectedRange) {
+      case '7d': return 'Revenue for the last 7 days';
+      case '30d': return 'Revenue for the last 30 days';
+      case '90d': return 'Revenue for the last 90 days';
+      default: return 'Revenue for the last 12 months';
+    }
+  }
 
   get maxRevenue(): number {
-    return Math.max(...this.revenueData.map(d => d.value));
+    return Math.max(1, ...this.revenueData.map(d => d.revenue));
   }
 
   getBarHeight(value: number): number {
-    return (value / this.maxRevenue) * 100;
+    if (value <= 0) return 0;
+    return Math.max(3, (value / this.maxRevenue) * 100);
   }
 
-  topProducts = [
-    { name: 'ProBook X1 Laptop', category: 'Computers', revenue: 45200, units: 124, change: +12.5 },
-    { name: 'SoundMax Pro Headphones', category: 'Audio', revenue: 28400, units: 312, change: +8.2 },
-    { name: 'SmartWatch Ultra', category: 'Wearables', revenue: 22100, units: 189, change: -2.1 },
-    { name: 'Gaming Controller Pro', category: 'Gaming', revenue: 18600, units: 445, change: +15.3 },
-    { name: 'Pixel 9 Pro', category: 'Phones', revenue: 16800, units: 67, change: +5.7 }
-  ];
+  get kpis(): { label: string; value: string; icon: string }[] {
+    const s = this.summary;
+    return [
+      { label: 'Total Revenue', value: `$${(s?.totalRevenue ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: 'revenue' },
+      { label: 'Total Orders', value: (s?.totalOrders ?? 0).toLocaleString(), icon: 'orders' },
+      { label: 'Customers', value: (s?.totalCustomers ?? 0).toLocaleString(), icon: 'customers' },
+      { label: 'Avg Order Value', value: `$${(s?.averageOrderValue ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: 'average' },
+    ];
+  }
 
-  categoryData = [
-    { name: 'Computers', value: 35, color: '#6C4FF6' },
-    { name: 'Audio', value: 22, color: '#3B82F6' },
-    { name: 'Wearables', value: 18, color: '#22D3EE' },
-    { name: 'Gaming', value: 14, color: '#10B981' },
-    { name: 'Phones', value: 11, color: '#F59E0B' }
-  ];
+  get statusBreakdown(): { status: string; count: number; percent: number; color: string }[] {
+    const list = this.summary?.ordersByStatus ?? [];
+    const total = list.reduce((sum, s) => sum + s.count, 0) || 1;
+    return list.map(s => ({
+      status: s.status,
+      count: s.count,
+      percent: Math.round((s.count / total) * 100),
+      color: this.statusColor(s.status),
+    }));
+  }
 
-  geoData = [
-    { country: '🇺🇸 United States', orders: 4521, revenue: 89420 },
-    { country: '🇬🇧 United Kingdom', orders: 2134, revenue: 42300 },
-    { country: '🇩🇪 Germany', orders: 1876, revenue: 38100 },
-    { country: '🇫🇷 France', orders: 1432, revenue: 28600 },
-    { country: '🇨🇦 Canada', orders: 1123, revenue: 22400 },
-    { country: '🇦🇺 Australia', orders: 987, revenue: 19600 },
-  ];
+  statusColor(status: string): string {
+    switch ((status || '').toLowerCase()) {
+      case 'pending': return '#F59E0B';
+      case 'processing': return '#3B82F6';
+      case 'shipped': return '#22D3EE';
+      case 'delivered': return '#10B981';
+      case 'cancelled': return '#EF4444';
+      default: return '#6C4FF6';
+    }
+  }
 
-  kpis = [
-    { label: 'Total Revenue', value: '$124,590', change: '+12.5%', up: true, icon: '💰' },
-    { label: 'Total Orders', value: '1,847', change: '+8.2%', up: true, icon: '📦' },
-    { label: 'New Customers', value: '3,241', change: '+15.3%', up: true, icon: '👥' },
-    { label: 'Avg Order Value', value: '$67.40', change: '-0.8%', up: false, icon: '📊' }
-  ];
-
-  ngOnInit(): void {}
+  get topProducts(): { title: string; unitsSold: number; revenue: number }[] {
+    return this.summary?.topProducts ?? [];
+  }
 }

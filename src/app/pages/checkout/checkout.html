@@ -1,372 +1,378 @@
-<div class="min-h-screen bg-[#050B18] relative overflow-hidden">
+<div class="min-h-screen bg-bg-primary relative overflow-hidden font-body text-text-primary">
+  <div class="absolute w-[600px] h-[600px] rounded-full bg-accent-purple/10 blur-[120px] -top-48 -left-48 pointer-events-none"></div>
+  <div class="absolute w-[500px] h-[500px] rounded-full bg-accent-blue/10 blur-[100px] top-1/2 -right-24 pointer-events-none"></div>
 
-  <!-- Background glow orbs -->
-  <div class="absolute w-[600px] h-[600px] rounded-full bg-[rgba(74,108,247,0.12)] 
-       blur-[120px] -top-48 -left-48 pointer-events-none animate-pulse-slow"></div>
-  <div class="absolute w-[500px] h-[500px] rounded-full bg-[rgba(106,61,232,0.1)] 
-       blur-[100px] top-1/2 -right-24 pointer-events-none animate-drift"></div>
+  <div class="relative z-10 max-w-[1200px] mx-auto px-6 py-12">
 
-  <div class="container mx-auto px-6 py-24">
+    <!-- Header -->
+    <header class="mb-8">
+      <nav class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-text-secondary mb-3" aria-label="Breadcrumb">
+        <a routerLink="/cart" class="hover:text-accent-purple transition-colors">Cart</a>
+        <span class="opacity-40" aria-hidden="true">/</span>
+        <span class="text-accent-purple">Checkout</span>
+      </nav>
+      <h1 class="text-3xl md:text-4xl font-display font-extrabold text-white">Secure Checkout</h1>
+      <p class="text-text-secondary mt-1.5">Prices, discounts, tax and stock are verified by the server when you place the order.</p>
+    </header>
 
-    <!-- Success State -->
-    <div *ngIf="orderSuccess; else checkoutFlow" class="max-w-2xl mx-auto">
-      <div class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-12 text-center">
-        <div class="w-20 h-20 mx-auto mb-6 rounded-full bg-[#10B981]/15 border border-[#10B981]/30 flex items-center justify-center animate-pulse">
-          <svg class="w-10 h-10 text-[#10B981]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+    @if (!loadingCart && cartItems.length === 0) {
+      <div class="card-glass p-12 text-center max-w-xl mx-auto">
+        <div class="w-16 h-16 rounded-2xl bg-accent-purple/10 border border-accent-purple/20 flex items-center justify-center mx-auto mb-5">
+          <svg class="w-8 h-8 text-accent-purple" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
           </svg>
         </div>
-        <h2 class="text-3xl font-black text-white mb-2">Order Confirmed!</h2>
-        <p class="text-xl text-[#6C4FF6] font-bold mb-2">Order #{{ orderNumber }}</p>
-        <p class="text-slate-400 mb-8">Confirmation sent to your email.</p>
-        <div class="flex flex-col sm:flex-row gap-4 justify-center">
-          <a routerLink="/orders"
-             class="bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white font-bold 
-                    px-6 py-3 rounded-xl hover:opacity-90 transition-all 
-                    shadow-[0_0_20px_rgba(108,79,246,0.4)]">
-            View My Orders
-          </a>
-          <a routerLink="/products"
-             class="text-[#6C4FF6] hover:text-[#6C4FF6]/80 font-semibold py-3">
-            Continue Shopping
-          </a>
-        </div>
+        <h2 class="text-2xl font-bold text-white mb-2">Your cart is empty</h2>
+        <p class="text-text-secondary mb-7">Add products to your cart before checking out.</p>
+        <a routerLink="/products" class="btn-primary inline-flex">Browse Products</a>
       </div>
-    </div>
-
-    <ng-template #checkoutFlow>
-      <!-- Progress Steps Indicator (3-step UI) -->
-      <div class="max-w-3xl mx-auto mb-12">
-        <div class="flex items-center justify-between">
-          <!-- Step 1 -->
-          <div class="flex items-center gap-3">
-            <div
-              class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold border-2"
-              [ngClass]="{
-                'bg-[#10B981] text-white border-[#10B981]': currentStep > 1,
-                'bg-[#6C4FF6] text-white border-[#6C4FF6] shadow-[0_0_20px_rgba(108,79,246,0.4)]': currentStep === 1,
-                'bg-[#0D1F3C] text-slate-400 border-white/5': currentStep < 1
-              }"
-            >
-              <svg *ngIf="currentStep > 1" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-              </svg>
-              <span *ngIf="currentStep <= 1">1</span>
-            </div>
-            <div class="text-left">
-              <p class="text-xs font-bold tracking-[0.2em] uppercase" [class]="currentStep >= 1 ? 'text-white' : 'text-slate-400'">Shipping</p>
-              <p class="text-xs text-slate-500 mt-0.5">Address</p>
-            </div>
-          </div>
-
-          <div class="flex-1 h-0.5 mx-4 bg-white/10"></div>
-
-          <!-- Step 2 -->
-          <div class="flex items-center gap-3">
-            <div
-              class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold border-2"
-              [ngClass]="{
-                'bg-[#10B981] text-white border-[#10B981]': currentStep > 2,
-                'bg-[#6C4FF6] text-white border-[#6C4FF6] shadow-[0_0_20px_rgba(108,79,246,0.4)]': currentStep === 2,
-                'bg-[#0D1F3C] text-slate-400 border-white/5': currentStep < 2
-              }"
-            >
-              <svg *ngIf="currentStep > 2" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-              </svg>
-              <span *ngIf="currentStep <= 2">2</span>
-            </div>
-            <div class="text-left">
-              <p class="text-xs font-bold tracking-[0.2em] uppercase" [class]="currentStep >= 2 ? 'text-white' : 'text-slate-400'">Payment</p>
-              <p class="text-xs text-slate-500 mt-0.5">Method</p>
-            </div>
-          </div>
-
-          <div class="flex-1 h-0.5 mx-4 bg-white/10"></div>
-
-          <!-- Step 3 -->
-          <div class="flex items-center gap-3">
-            <div
-              class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold border-2"
-              [ngClass]="{
-                'bg-[#10B981] text-white border-[#10B981]': currentStep >= 4,
-                'bg-[#6C4FF6] text-white border-[#6C4FF6] shadow-[0_0_20px_rgba(108,79,246,0.4)]': currentStep === 3,
-                'bg-[#0D1F3C] text-slate-400 border-white/5': currentStep < 3
-              }"
-            >
-              <svg *ngIf="currentStep >= 4" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-              </svg>
-              <span *ngIf="currentStep < 4">3</span>
-            </div>
-            <div class="text-left">
-              <p class="text-xs font-bold tracking-[0.2em] uppercase" [class]="currentStep >= 3 ? 'text-white' : 'text-slate-400'">Confirm</p>
-              <p class="text-xs text-slate-500 mt-0.5">Review</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-    <!-- Two column layout: form (2/3) + summary (1/3) -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-
-      <!-- Left: Form Steps -->
-      <div class="lg:col-span-2 space-y-6">
-
-        <!-- SHIPPING SECTION -->
-        <div *ngIf="currentStep === 1" class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-6">
-          <h3 class="text-lg font-black text-white mb-6 flex items-center gap-3">
-            <span class="w-7 h-7 rounded-full bg-[#6C4FF6]/15 border border-[#6C4FF6]/30 flex items-center justify-center text-[#6C4FF6] text-xs font-bold">1</span>
-            Logistics Destination
-          </h3>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-slate-400 text-sm font-semibold mb-2">First Name</label>
-              <input type="text" [(ngModel)]="checkoutForm.firstName" name="firstName"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all"
-                     placeholder="John" />
-            </div>
-            <div>
-              <label class="block text-slate-400 text-sm font-semibold mb-2">Last Name</label>
-              <input type="text" [(ngModel)]="checkoutForm.lastName" name="lastName"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all"
-                     placeholder="Doe" />
-            </div>
-            <div class="md:col-span-2">
-              <label class="block text-slate-400 text-sm font-semibold mb-2">Email</label>
-              <input type="email" [(ngModel)]="checkoutForm.email" name="email"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all"
-                     placeholder="john@example.com" />
-            </div>
-            <div class="md:col-span-2">
-              <label class="block text-slate-400 text-sm font-semibold mb-2">Address</label>
-              <input type="text" [(ngModel)]="checkoutForm.address" name="address"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all"
-                     placeholder="123 Innovation Drive" />
-            </div>
-            <div>
-              <label class="block text-slate-400 text-sm font-semibold mb-2">City</label>
-              <input type="text" [(ngModel)]="checkoutForm.city" name="city"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all"
-                     placeholder="New York" />
-            </div>
-            <div>
-              <label class="block text-slate-400 text-sm font-semibold mb-2">Postal Code</label>
-              <input type="text" [(ngModel)]="checkoutForm.postalCode" name="postalCode"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all"
-                     placeholder="10001" />
-            </div>
-            <div class="md:col-span-2">
-              <label class="block text-slate-400 text-sm font-semibold mb-2">Country</label>
-              <input type="text" [(ngModel)]="checkoutForm.country" name="country"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all"
-                     placeholder="Country" />
-            </div>
-          </div>
-        </div>
-
-        <!-- PAYMENT SECTION -->
-        <div *ngIf="currentStep === 2" class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-6">
-          <h3 class="text-lg font-black text-white mb-6 flex items-center gap-3">
-            <span class="w-7 h-7 rounded-full bg-[#6C4FF6]/15 border border-[#6C4FF6]/30 flex items-center justify-center text-[#6C4FF6] text-xs font-bold">2</span>
-            Payment Method
-          </h3>
-
-          <div class="space-y-4 mb-6">
-            <label class="flex items-center gap-4 p-4 rounded-xl border cursor-pointer transition-all"
-                   [ngClass]="paymentMethod === 'credit_card' ? 'bg-[#6C4FF6]/15 border-[#6C4FF6]/30' : 'bg-white/5 border-white/5 hover:bg-white/10'">
-              <input type="radio" name="payment" value="credit_card" [(ngModel)]="paymentMethod" class="w-4 h-4 accent-[#6C4FF6]" />
-              <div class="flex-1">
-                <p class="text-white font-semibold">Credit / Debit Card</p>
-                <p class="text-slate-400 text-sm">Secure payment processing</p>
+    } @else {
+      <!-- Stepper -->
+      <ol class="grid grid-cols-3 gap-3 max-w-3xl mb-10" aria-label="Checkout steps">
+        @for (step of steps; track step.num) {
+          <li>
+            <button
+              type="button"
+              (click)="goToStep(step.num)"
+              [attr.aria-current]="currentStep === step.num ? 'step' : null"
+              class="w-full text-left rounded-2xl border p-3 md:p-4 transition-colors"
+              [ngClass]="currentStep === step.num
+                ? 'bg-[#6C4FF6]/10 border-[#6C4FF6]/40'
+                : currentStep > step.num
+                  ? 'bg-[#10B981]/5 border-[#10B981]/25 hover:border-[#10B981]/50'
+                  : 'bg-white/[0.02] border-white/10 hover:border-white/20'">
+              <div class="flex items-center gap-3">
+                <span
+                  class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border"
+                  [ngClass]="currentStep > step.num
+                    ? 'bg-[#10B981] border-[#10B981] text-white'
+                    : currentStep === step.num
+                      ? 'bg-[#6C4FF6] border-[#6C4FF6] text-white'
+                      : 'bg-white/5 border-white/10 text-text-secondary'">
+                  @if (currentStep > step.num) {
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
+                  } @else {
+                    {{ step.num }}
+                  }
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-[11px] font-bold uppercase tracking-wider truncate" [ngClass]="currentStep >= step.num ? 'text-white' : 'text-text-secondary'">{{ step.title }}</span>
+                  <span class="hidden md:block text-[11px] text-text-secondary mt-0.5">{{ step.hint }}</span>
+                </span>
               </div>
-            </label>
+            </button>
+          </li>
+        }
+      </ol>
 
-            <label class="flex items-center gap-4 p-4 rounded-xl border cursor-pointer transition-all"
-                   [ngClass]="paymentMethod === 'paypal' ? 'bg-[#6C4FF6]/15 border-[#6C4FF6]/30' : 'bg-white/5 border-white/5 hover:bg-white/10'">
-              <input type="radio" name="payment" value="paypal" [(ngModel)]="paymentMethod" class="w-4 h-4 accent-[#6C4FF6]" />
-              <div class="flex-1">
-                <p class="text-white font-semibold">PayPal</p>
-                <p class="text-slate-400 text-sm">Fast checkout with PayPal</p>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Left: steps -->
+        <div class="lg:col-span-2 space-y-6">
+
+          <!-- STEP 1: Shipping -->
+          @if (currentStep === 1) {
+            <section class="card-glass p-6 md:p-8" aria-labelledby="shipping-heading">
+              <h2 id="shipping-heading" class="text-lg font-bold text-white mb-5">Shipping address</h2>
+
+              @if (addresses.length > 0) {
+                <div class="mb-6">
+                  <label for="saved-address" class="field-label">Saved addresses</label>
+                  <select id="saved-address" [(ngModel)]="selectedAddressId" (ngModelChange)="onAddressSelect()" class="field-input w-full">
+                    <option [ngValue]="null">Enter a new address</option>
+                    @for (addr of addresses; track addr.id) {
+                      <option [ngValue]="addr.id">{{ addr.label }} — {{ addr.line1 }}, {{ addr.city }}{{ addr.isDefault ? ' (Default)' : '' }}</option>
+                    }
+                  </select>
+                </div>
+              }
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                  <label for="co-fullname" class="field-label">Full name</label>
+                  <input id="co-fullname" name="fullName" type="text" [(ngModel)]="shippingForm.fullName" autocomplete="name" placeholder="Jane Doe" class="field-input w-full" />
+                </div>
+                <div>
+                  <label for="co-email" class="field-label">Email</label>
+                  <input id="co-email" name="email" type="email" [(ngModel)]="shippingForm.email" autocomplete="email" placeholder="jane@example.com" class="field-input w-full" />
+                </div>
+                <div>
+                  <label for="co-phone" class="field-label">Phone <span class="normal-case tracking-normal font-normal">(optional)</span></label>
+                  <input id="co-phone" name="phone" type="tel" [(ngModel)]="shippingForm.phone" autocomplete="tel" placeholder="+1 555 010 0100" class="field-input w-full" />
+                </div>
+                <div class="md:col-span-2">
+                  <label for="co-address" class="field-label">Street address</label>
+                  <input id="co-address" name="line1" type="text" [(ngModel)]="shippingForm.line1" autocomplete="street-address" placeholder="123 Market Street, Apt 4B" class="field-input w-full" />
+                </div>
+                <div>
+                  <label for="co-city" class="field-label">City</label>
+                  <input id="co-city" name="city" type="text" [(ngModel)]="shippingForm.city" autocomplete="address-level2" placeholder="City" class="field-input w-full" />
+                </div>
+                <div>
+                  <label for="co-postal" class="field-label">Postal code</label>
+                  <input id="co-postal" name="postalCode" type="text" [(ngModel)]="shippingForm.postalCode" autocomplete="postal-code" placeholder="10001" class="field-input w-full" />
+                </div>
+                <div class="md:col-span-2">
+                  <label for="co-country" class="field-label">Country</label>
+                  <input id="co-country" name="country" type="text" [(ngModel)]="shippingForm.country" autocomplete="country-name" placeholder="Country" class="field-input w-full" />
+                </div>
               </div>
-            </label>
-          </div>
 
-          <div *ngIf="paymentMethod === 'credit_card'" class="grid grid-cols-1 md:grid-cols-2 gap-4 p-6 bg-white/5 border border-white/5 rounded-2xl">
-            <div class="md:col-span-2">
-              <label class="block text-slate-400 text-sm font-semibold mb-2">Card Number</label>
-              <input type="text" [(ngModel)]="paymentForm.cardNumber" name="cardNumber"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all font-mono"
-                     placeholder="0000 0000 0000 0000" />
-            </div>
-            <div>
-              <label class="block text-slate-400 text-sm font-semibold mb-2">Expiry (MM/YY)</label>
-              <input type="text" [(ngModel)]="paymentForm.expiry" name="expiry"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all font-mono"
-                     placeholder="12/25" />
-            </div>
-            <div>
-              <label class="block text-slate-400 text-sm font-semibold mb-2">CVV</label>
-              <input type="text" [(ngModel)]="paymentForm.cvv" name="cvv"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all font-mono"
-                     placeholder="123" />
-            </div>
-            <div class="md:col-span-2">
-              <label class="block text-slate-400 text-sm font-semibold mb-2">Cardholder Name</label>
-              <input type="text" [(ngModel)]="paymentForm.cardholderName" name="cardholderName"
-                     class="w-full bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-white 
-                            placeholder-slate-500 outline-none focus:border-[#6C4FF6]/40 
-                            focus:bg-white/10 transition-all"
-                     placeholder="John Doe" />
-            </div>
-          </div>
-        </div>
+              <label class="flex items-center gap-2.5 mt-5 text-sm text-text-secondary cursor-pointer select-none">
+                <input type="checkbox" name="saveAddress" [(ngModel)]="saveAddress" class="w-4 h-4 accent-[#6C4FF6]" />
+                Save this address to my address book
+              </label>
+            </section>
+          }
 
-        <!-- CONFIRM SECTION -->
-        <div *ngIf="currentStep === 3 || currentStep === 4" class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-6">
-          <h3 class="text-lg font-black text-white mb-2 flex items-center gap-3">
-            <span class="w-7 h-7 rounded-full bg-[#6C4FF6]/15 border border-[#6C4FF6]/30 flex items-center justify-center text-[#6C4FF6] text-xs font-bold">3</span>
-            Confirm & Review
-          </h3>
-          <p class="text-sm text-slate-400 mb-6">Verify your details and place the order.</p>
+          <!-- STEP 2: Delivery & Payment -->
+          @if (currentStep === 2) {
+            <section class="card-glass p-6 md:p-8 space-y-8" aria-labelledby="payment-heading">
+              <div>
+                <h2 id="payment-heading" class="text-lg font-bold text-white mb-4">Delivery method</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Delivery method">
+                  @for (m of shippingMethods; track m.value) {
+                    <label
+                      class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-colors"
+                      [ngClass]="shippingMethod === m.value ? 'bg-[#6C4FF6]/10 border-[#6C4FF6]/45' : 'bg-white/[0.02] border-white/10 hover:border-white/20'">
+                      <input type="radio" name="shippingMethod" [value]="m.value" [(ngModel)]="shippingMethod" (ngModelChange)="recalcTotals()" class="mt-1 w-4 h-4 accent-[#6C4FF6]" />
+                      <span class="flex-1">
+                        <span class="flex items-center justify-between gap-2">
+                          <span class="text-white font-semibold text-sm">{{ m.label }}</span>
+                          <span class="text-white font-bold text-sm">${{ m.price | number:'1.2-2' }}</span>
+                        </span>
+                        <span class="block text-xs text-text-secondary mt-1">{{ m.estimate }}</span>
+                      </span>
+                    </label>
+                  }
+                </div>
+              </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="bg-white/5 border border-white/5 rounded-2xl p-4">
-              <p class="text-xs text-slate-500 uppercase tracking-wider">Customer</p>
-              <p class="text-white font-semibold mt-2">{{ checkoutForm.firstName }} {{ checkoutForm.lastName }}</p>
-              <p class="text-slate-400 text-sm mt-1">{{ checkoutForm.email }}</p>
-            </div>
-            <div class="bg-white/5 border border-white/5 rounded-2xl p-4">
-              <p class="text-xs text-slate-500 uppercase tracking-wider">Shipping</p>
-              <p class="text-white font-semibold mt-2">{{ checkoutForm.address }}</p>
-              <p class="text-slate-400 text-sm mt-1">{{ checkoutForm.city }}, {{ checkoutForm.postalCode }}</p>
-              <p class="text-slate-400 text-sm mt-1">{{ checkoutForm.country }}</p>
-            </div>
-            <div class="md:col-span-2 bg-white/5 border border-white/5 rounded-2xl p-4">
-              <p class="text-xs text-slate-500 uppercase tracking-wider">Payment</p>
-              <p class="text-white font-semibold mt-2">{{ paymentMethod === 'paypal' ? 'PayPal' : 'Credit / Debit Card' }}</p>
-              <p class="text-slate-400 text-sm mt-1">Shipping: {{ shippingCost === 0 ? 'Free' : '$' + (shippingCost | number:'1.2-2') }}</p>
-            </div>
-          </div>
-        </div>
+              <div>
+                <h3 class="text-lg font-bold text-white mb-4">Payment method</h3>
+                <div class="space-y-3" role="radiogroup" aria-label="Payment method">
+                  @for (p of paymentMethods; track p.value) {
+                    <label
+                      class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-colors"
+                      [ngClass]="paymentMethod === p.value ? 'bg-[#6C4FF6]/10 border-[#6C4FF6]/45' : 'bg-white/[0.02] border-white/10 hover:border-white/20'">
+                      <input type="radio" name="paymentMethod" [value]="p.value" [(ngModel)]="paymentMethod" class="mt-1 w-4 h-4 accent-[#6C4FF6]" />
+                      <span class="flex-1">
+                        <span class="block text-white font-semibold text-sm">{{ p.label }}</span>
+                        <span class="block text-xs text-text-secondary mt-1">{{ p.description }}</span>
+                      </span>
+                    </label>
+                  }
+                </div>
+                <p class="text-xs text-text-secondary mt-3">SafiStore does not process online card payments yet. Card details are never collected or stored on this site.</p>
+              </div>
+            </section>
+          }
 
-        <!-- Navigation Buttons -->
-        <div class="flex gap-4">
-          <button (click)="prevStep()"
-                  [disabled]="currentStep === 1"
-                  class="flex-1 bg-white/5 border border-white/5 rounded-xl text-white font-semibold 
-                         py-3 hover:bg-white/10 transition-all disabled:opacity-50">
-            ← Back
-          </button>
-          <button (click)="nextStep()" 
-                  class="flex-1 bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white font-bold 
-                         py-3 rounded-xl hover:opacity-90 transition-all 
-                         shadow-[0_0_20px_rgba(108,79,246,0.4)]">
-            Continue →
-          </button>
-        </div>
-      </div>
+          <!-- STEP 3: Review -->
+          @if (currentStep === 3) {
+            <section class="card-glass p-6 md:p-8" aria-labelledby="review-heading">
+              <h2 id="review-heading" class="text-lg font-bold text-white mb-1">Review your order</h2>
+              <p class="text-sm text-text-secondary mb-6">Check the details below, then place your order.</p>
 
-      <!-- ORDER SUMMARY SIDEBAR -->
-      <div class="lg:col-span-1">
-        <div class="bg-[#0D1F3C]/60 backdrop-blur-xl border border-white/5 rounded-2xl p-6 lg:sticky lg:top-24">
-          <h3 class="text-lg font-bold text-white mb-6">Order Summary</h3>
-
-          <!-- Items List -->
-          <div class="space-y-3 mb-6 max-h-64 overflow-y-auto">
-            <div *ngFor="let item of cartItems" class="flex gap-3 pb-3 border-b border-white/5 last:border-0">
-              <div class="w-12 h-12 rounded-xl overflow-hidden bg-white/5 border border-white/5 flex-shrink-0">
-                <img *ngIf="item.productImage; else noCheckoutImg" [src]="item.productImage" [alt]="item.productTitle" class="w-full h-full object-cover" />
-                <ng-template #noCheckoutImg>
-                  <div class="w-full h-full flex items-center justify-center text-slate-500">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h18M3 17h18M5 7l2 10h10l2-10"></path>
-                    </svg>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-4">
+                  <div class="flex items-center justify-between mb-2">
+                    <p class="text-[11px] font-bold text-text-secondary uppercase tracking-wider">Ship to</p>
+                    <button type="button" (click)="goToStep(1)" class="text-xs font-semibold text-accent-purple hover:text-white">Edit</button>
                   </div>
-                </ng-template>
-              </div>
-              <div class="flex-1">
-                <h4 class="text-white font-semibold text-sm mb-1">{{ item.productTitle || item.title || item.name }}</h4>
-                <p class="text-slate-400 text-xs">Qty: {{ item.quantity }}</p>
-                <p class="text-[#6C4FF6] font-bold">${{ (item.priceAtAddition || item.price) | number:'1.2-2' }}</p>
-              </div>
-            </div>
-          </div>
+                  <p class="text-white font-semibold text-sm">{{ shippingForm.fullName }}</p>
+                  <p class="text-text-secondary text-sm mt-1">{{ shippingForm.line1 }}</p>
+                  <p class="text-text-secondary text-sm">{{ shippingForm.city }}, {{ shippingForm.postalCode }}</p>
+                  <p class="text-text-secondary text-sm">{{ shippingForm.country }}</p>
+                  <p class="text-text-secondary text-sm mt-2">{{ shippingForm.email }}</p>
+                  @if (shippingForm.phone) {
+                    <p class="text-text-secondary text-sm">{{ shippingForm.phone }}</p>
+                  }
+                </div>
 
-          <!-- Order Totals -->
-          <div class="space-y-3 mb-6">
-            <div class="flex justify-between text-sm">
-              <span class="text-slate-400">Subtotal</span>
-              <span class="text-white font-semibold">${{ cartTotal | number:'1.2-2' }}</span>
-            </div>
-            <div class="flex justify-between text-sm">
-              <span class="text-slate-400">Shipping</span>
-              <span class="text-white font-semibold">{{ shippingCost === 0 ? 'Free' : '$' + (shippingCost | number:'1.2-2') }}</span>
-            </div>
-            <div class="flex justify-between text-sm">
-              <span class="text-slate-400">Tax</span>
-              <span class="text-white font-semibold">$0.00</span>
-            </div>
-          </div>
+                <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-4">
+                  <div class="flex items-center justify-between mb-2">
+                    <p class="text-[11px] font-bold text-text-secondary uppercase tracking-wider">Delivery & payment</p>
+                    <button type="button" (click)="goToStep(2)" class="text-xs font-semibold text-accent-purple hover:text-white">Edit</button>
+                  </div>
+                  <p class="text-white font-semibold text-sm">{{ selectedShippingLabel }}</p>
+                  <p class="text-text-secondary text-sm mt-1">${{ totals.shipping | number:'1.2-2' }}</p>
+                  <p class="text-white font-semibold text-sm mt-3">{{ selectedPaymentLabel }}</p>
+                </div>
+              </div>
 
-          <div class="border-t border-white/5 pt-4 mb-6">
-            <div class="flex justify-between items-center">
-              <span class="text-white font-bold text-lg">Total</span>
-              <span class="text-2xl font-black bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] bg-clip-text text-transparent">
-                ${{ finalTotal | number:'1.2-2' }}
+              <ul class="mt-6 divide-y divide-white/[0.06] border border-white/10 rounded-2xl overflow-hidden">
+                @for (item of cartItems; track item.id) {
+                  <li class="flex items-center gap-3 p-3.5">
+                    <div class="w-12 h-12 rounded-xl bg-white/5 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                      @if (item.productImage) {
+                        <img [src]="item.productImage" [alt]="item.productTitle" class="w-full h-full object-cover" />
+                      } @else {
+                        <svg class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                      }
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <p class="text-white text-sm font-semibold truncate">{{ item.productTitle }}</p>
+                      <p class="text-text-secondary text-xs">Qty {{ item.quantity }} × ${{ item.priceAtAddition | number:'1.2-2' }}</p>
+                      @if (!item.isAvailable) {
+                        <p class="text-[#EF4444] text-xs font-semibold mt-0.5">{{ item.stock === 0 ? 'Out of stock' : 'Only ' + item.stock + ' available' }} — adjust in cart</p>
+                      }
+                    </div>
+                    <p class="text-white text-sm font-bold shrink-0">${{ item.totalPrice | number:'1.2-2' }}</p>
+                  </li>
+                }
+              </ul>
+
+              <label class="flex items-start gap-3 mt-6 text-sm text-text-secondary cursor-pointer select-none">
+                <input type="checkbox" name="termsAgreed" [(ngModel)]="termsAgreed" class="mt-0.5 w-4 h-4 accent-[#6C4FF6]" />
+                <span>I confirm my shipping and payment details are correct and agree to the terms of sale.</span>
+              </label>
+
+              @if (submitError) {
+                <div class="mt-5 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm text-[#fca5a5]" role="alert">
+                  {{ submitError }}
+                </div>
+              }
+            </section>
+          }
+
+          <!-- Navigation -->
+          <div class="flex gap-3">
+            <button
+              type="button"
+              (click)="prevStep()"
+              [disabled]="currentStep === 1"
+              class="flex-1 h-12 rounded-xl bg-white/5 border border-white/10 text-white font-semibold hover:bg-white/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+              Back
+            </button>
+            @if (currentStep < 3) {
+              <button
+                type="button"
+                (click)="nextStep()"
+                class="flex-1 h-12 rounded-xl bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white font-bold hover:opacity-95 transition-all">
+                Continue to {{ currentStep === 1 ? 'delivery & payment' : 'review' }}
+              </button>
+            } @else {
+              <a routerLink="/cart" class="flex-1 h-12 rounded-xl bg-white/5 border border-white/10 text-white font-semibold hover:bg-white/10 transition-colors inline-flex items-center justify-center">
+                Edit cart
+              </a>
+            }
+          </div>
+        </div>
+
+        <!-- Right: summary -->
+        <aside class="lg:col-span-1">
+          <div class="card-glass p-6 lg:sticky lg:top-[94px]">
+            <h2 class="text-lg font-bold text-white mb-5">Order summary</h2>
+
+            <ul class="space-y-3 mb-5 max-h-64 overflow-y-auto pr-1">
+              @for (item of cartItems; track item.id) {
+                <li class="flex gap-3">
+                  <div class="w-12 h-12 rounded-xl overflow-hidden bg-white/5 border border-white/10 shrink-0 flex items-center justify-center">
+                    @if (item.productImage) {
+                      <img [src]="item.productImage" [alt]="item.productTitle" class="w-full h-full object-cover" />
+                    } @else {
+                      <svg class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    }
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-white text-sm font-semibold leading-tight line-clamp-2">{{ item.productTitle }}</p>
+                    <p class="text-text-secondary text-xs mt-0.5">Qty {{ item.quantity }}</p>
+                  </div>
+                  <span class="text-white text-sm font-bold shrink-0">${{ item.totalPrice | number:'1.2-2' }}</span>
+                </li>
+              }
+            </ul>
+
+            <!-- Coupon -->
+            <div class="border-t border-border pt-5 mb-5">
+              <label for="coupon-code" class="field-label">Coupon code</label>
+              @if (coupon?.valid) {
+                <div class="flex items-center justify-between gap-2 rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 px-3.5 py-2.5">
+                  <span class="text-sm font-bold text-[#6ee7b7] tracking-wide">{{ coupon!.code }}</span>
+                  <button type="button" (click)="removeCoupon()" class="text-xs font-semibold text-text-secondary hover:text-white">Remove</button>
+                </div>
+              } @else {
+                <div class="flex gap-2">
+                  <input
+                    id="coupon-code"
+                    name="coupon"
+                    type="text"
+                    [(ngModel)]="couponInput"
+                    (keydown.enter)="applyCoupon()"
+                    placeholder="Enter code"
+                    autocomplete="off"
+                    class="field-input flex-1 min-w-0 uppercase" />
+                  <button
+                    type="button"
+                    (click)="applyCoupon()"
+                    [disabled]="applyingCoupon || !couponInput.trim()"
+                    class="h-11 px-4 rounded-xl bg-white/5 border border-white/10 text-white text-sm font-semibold hover:bg-white/10 transition-colors disabled:opacity-40 shrink-0">
+                    {{ applyingCoupon ? '…' : 'Apply' }}
+                  </button>
+                </div>
+              }
+              @if (couponError) {
+                <p class="text-xs text-[#fca5a5] mt-2" role="alert">{{ couponError }}</p>
+              }
+            </div>
+
+            <!-- Totals -->
+            <div class="space-y-2.5 text-sm border-t border-border pt-5">
+              <div class="flex justify-between">
+                <span class="text-text-secondary">Subtotal</span>
+                <span class="text-white font-semibold">${{ totals.subtotal | number:'1.2-2' }}</span>
+              </div>
+              @if (discountAmount > 0) {
+                <div class="flex justify-between">
+                  <span class="text-[#6ee7b7]">Discount</span>
+                  <span class="text-[#6ee7b7] font-semibold">−${{ discountAmount | number:'1.2-2' }}</span>
+                </div>
+              }
+              <div class="flex justify-between">
+                <span class="text-text-secondary">Shipping ({{ shippingMethod }})</span>
+                <span class="text-white font-semibold">${{ totals.shipping | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-text-secondary">Estimated tax (10%)</span>
+                <span class="text-white font-semibold">${{ totals.tax | number:'1.2-2' }}</span>
+              </div>
+            </div>
+
+            <div class="border-t border-border mt-4 pt-4 mb-6 flex justify-between items-center">
+              <span class="text-white font-bold">Estimated total</span>
+              <span class="text-2xl font-black bg-gradient-to-r from-[#6C4FF6] to-[#22D3EE] bg-clip-text text-transparent">
+                ${{ totals.total | number:'1.2-2' }}
               </span>
             </div>
-          </div>
 
-          <!-- Terms Checkbox -->
-          <div class="mb-6">
-            <label class="flex items-start gap-3 text-slate-400 text-sm">
-              <input type="checkbox" [(ngModel)]="termsAgreed" name="termsAgreed"
-                     class="mt-1 w-4 h-4 accent-[#6C4FF6] rounded" />
-              <span>I agree to the terms and conditions</span>
-            </label>
+            <!-- Place order -->
+            <button
+              type="button"
+              (click)="submitOrder()"
+              [disabled]="!canPlaceOrder"
+              [attr.title]="placeOrderDisabledReason"
+              class="w-full h-12 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
+              [ngClass]="canPlaceOrder
+                ? 'bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white hover:shadow-[0_8px_24px_rgba(108,79,246,0.45)]'
+                : 'bg-white/[0.04] border border-white/10 text-text-secondary cursor-not-allowed'">
+              @if (isSubmitting) {
+                <svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                Placing order…
+              } @else {
+                Place Order · ${{ totals.total | number:'1.2-2' }}
+              }
+            </button>
+            @if (currentStep !== 3) {
+              <p class="text-[11px] text-text-secondary text-center mt-2.5">You can place the order after reviewing it in step 3.</p>
+            } @else if (!termsAgreed) {
+              <p class="text-[11px] text-text-secondary text-center mt-2.5">Tick the confirmation box to enable placing the order.</p>
+            }
           </div>
-
-          <!-- Place Order Button -->
-          <button (click)="submitOrder()" [disabled]="isSubmitting" 
-                  class="w-full bg-gradient-to-r from-[#6C4FF6] to-[#3B82F6] text-white font-bold 
-                         px-6 py-3 rounded-xl hover:opacity-90 transition-all 
-                         shadow-[0_0_20px_rgba(108,79,246,0.4)] disabled:opacity-50 
-                         flex items-center justify-center gap-2">
-            <ng-container *ngIf="isSubmitting; else placeLabel">
-              <svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-              </svg>
-              Processing...
-            </ng-container>
-            <ng-template #placeLabel>Place Order</ng-template>
-          </button>
-        </div>
+        </aside>
       </div>
-    </div>
-    </ng-template>
-
+    }
   </div>
 </div>

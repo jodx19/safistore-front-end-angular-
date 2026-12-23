@@ -20,7 +20,14 @@ export class ReviewService {
   constructor(private reviewClient: ReviewClient) { }
 
   private handleError(error: any): Observable<never> {
-    const message = error?.error?.message ?? error?.message ?? 'Failed to process review';
+    const body = error?.error;
+    const message =
+      body?.error?.message ??
+      body?.message ??
+      body?.detail ??
+      body?.title ??
+      error?.message ??
+      'Failed to process review';
     return throwError(() => new Error(message));
   }
 

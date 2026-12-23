@@ -1,13 +1,12 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { Product } from '../../../services/product';
 import { ProductCardComponent } from '../product-card/product-card.component';
-import { SpinnerComponent } from '../../ui/spinner/spinner.component';
 import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-product-grid',
   standalone: true,
-  imports: [CommonModule, ProductCardComponent, SpinnerComponent],
+  imports: [CommonModule, ProductCardComponent],
   templateUrl: './product-grid.component.html',
   styleUrls: ['./product-grid.component.css']
 })

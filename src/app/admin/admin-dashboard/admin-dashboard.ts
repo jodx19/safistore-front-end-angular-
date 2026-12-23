@@ -1,37 +1,43 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { Subject, takeUntil } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
-import { Router } from '@angular/router';
 import { AdminLayoutComponent } from '../admin-layout/admin-layout';
-import { OrderClient, ProductClient } from '../../api-client/api-client';
+import { AdminClient, AdminDashboardSummaryDto, OrderDto } from '../../api-client/api-client';
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
   imports: [CommonModule, RouterLink, AdminLayoutComponent],
   templateUrl: './admin-dashboard.html',
-  styleUrls: ['./admin-dashboard.css']
+  styleUrls: ['./admin-dashboard.css'],
 })
-export class AdminDashboardComponent implements OnInit {
-
-  recentOrders: any[] = [];
+export class AdminDashboardComponent implements OnInit, OnDestroy {
+  summary: AdminDashboardSummaryDto | null = null;
+  recentOrders: OrderDto[] = [];
+  loading = true;
+  error = '';
 
   stats = {
     totalOrders: 0,
     totalRevenue: 0,
     totalProducts: 0,
-    pendingOrders: 0
+    pendingOrders: 0,
+    totalCustomers: 0,
+    lowStockCount: 0,
+    averageOrderValue: 0,
   };
+
+  private destroy$ = new Subject<void>();
 
   constructor(
     private authService: AuthService,
     private router: Router,
-    private orderClient: OrderClient,
-    private productClient: ProductClient
+    private adminClient: AdminClient
   ) {}
 
-  ngOnInit() {
+  ngOnInit(): void {
     if (!this.authService.isAdmin()) {
       this.router.navigate(['/products']);
       return;
@@ -39,46 +45,68 @@ export class AdminDashboardComponent implements OnInit {
     this.loadData();
   }
 
-  private loadData() {
-    // Load orders
-    this.orderClient.getAllOrders(1, 100).subscribe({
-      next: (resp: any) => {
-        const orders = resp?.data?.orders || [];
-        this.stats.totalOrders = orders.length;
-        this.stats.totalRevenue = orders.reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
-        this.stats.pendingOrders = orders.filter((o: any) => o.status?.toLowerCase() === 'pending').length;
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
 
-        this.recentOrders = orders.slice(0, 5).map((o: any) => ({
-          id: `ORD-${String(o.id).padStart(6, '0')}`,
-          customer: `User #${o.userId}`,
-          total: o.totalAmount || 0,
-          status: o.status || 'Pending'
-        }));
-      }
-    });
+  loadData(): void {
+    this.loading = true;
+    this.error = '';
+    this.adminClient
+      .getSummary()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: res => {
+          const s = res?.data;
+          this.loading = false;
+          if (!s) {
+            this.error = 'No summary data returned.';
+            return;
+          }
+          this.summary = s;
+          this.stats = {
+            totalOrders: s.totalOrders,
+            totalRevenue: s.totalRevenue,
+            totalProducts: s.totalProducts,
+            pendingOrders: s.pendingOrders,
+            totalCustomers: s.totalCustomers,
+            lowStockCount: s.lowStockCount,
+            averageOrderValue: s.averageOrderValue,
+          };
+          this.recentOrders = s.recentOrders ?? [];
+        },
+        error: () => {
+          this.loading = false;
+          this.error = 'Could not load dashboard summary.';
+        },
+      });
+  }
 
-    // Load products count
-    this.productClient.getAll(1, 1).subscribe({
-      next: (resp: any) => {
-        this.stats.totalProducts = resp?.data?.pagination?.total || 0;
-      }
-    });
+  orderNumber(id: number): string {
+    return `ORD-${String(id).padStart(6, '0')}`;
+  }
+
+  customerLabel(order: OrderDto): string {
+    return order.customerName || order.customerEmail || `User #${order.userId}`;
   }
 
   logout(): void {
     this.authService.logout();
-    this.router.navigate(['/']);
   }
 
   getStatusColor(status: string): string {
-    switch (status.toLowerCase()) {
+    switch ((status || '').toLowerCase()) {
       case 'pending': return '#F59E0B';
-      case 'confirmed': return '#3B82F6';
-      case 'shipped': 
-      case 'in transit': return '#22D3EE';
+      case 'processing': return '#3B82F6';
+      case 'shipped': return '#22D3EE';
       case 'delivered': return '#10B981';
       case 'cancelled': return '#EF4444';
       default: return '#6C4FF6';
     }
+  }
+
+  trackOrderId(_index: number, order: OrderDto): number {
+    return order.id;
   }
 }

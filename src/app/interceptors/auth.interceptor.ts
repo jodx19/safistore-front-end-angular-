@@ -1,26 +1,30 @@
 import { HttpInterceptorFn, HttpRequest, HttpErrorResponse, HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, switchMap, throwError, BehaviorSubject, filter, take } from 'rxjs';
+import { catchError, switchMap, throwError, Observable, finalize, shareReplay } from 'rxjs';
 import { TokenStorageService } from '../services/token-storage.service';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
-import { ApiResponse, AuthResponseDto } from '../api-client/api-client';
+import { AuthResponseDto } from '../api-client/api-client';
 
 /**
- * Auth Interceptor (functional, Angular 14+)
+ * Auth Interceptor (functional)
  *
- * 1. Attaches `Authorization: Bearer <token>` to all API requests.
- * 2. On 401: attempts a single token refresh.
- * 3. If refresh succeeds → retries original request with new token.
- * 4. If refresh fails → clears session and navigates to /auth/login.
- *
- * Public endpoints (login, register, refresh-token) skip the bearer header.
+ * 1. Attaches `Authorization: Bearer <token>` to API requests.
+ * 2. On 401: performs a single-flight refresh (`POST /auth/refresh`, returning a
+ *    raw `AuthResponse` — tokens are top-level, not wrapped in `data`).
+ * 3. Concurrent 401s share the same refresh request.
+ * 4. On refresh failure: clears the session and redirects to /auth/login.
  */
 
-let isRefreshing = false;
-const refreshDone$ = new BehaviorSubject<string | null>(null);
+let refreshInFlight$: Observable<string> | null = null;
 
-const PUBLIC_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/forgot-password', '/auth/reset-password'];
+const PUBLIC_ENDPOINTS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+];
 
 function isApiUrl(url: string): boolean {
   return url.startsWith(environment.apiUrl);
@@ -34,12 +38,42 @@ function cloneWithToken(req: HttpRequest<unknown>, token: string): HttpRequest<u
   return req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
 }
 
+function refreshAccessToken(
+  http: HttpClient,
+  tokenStorage: TokenStorageService,
+  refreshToken: string
+): Observable<string> {
+  if (refreshInFlight$) {
+    return refreshInFlight$;
+  }
+
+  const accessToken = tokenStorage.getAccessToken() ?? '';
+
+  refreshInFlight$ = http
+    .post<AuthResponseDto>(`${environment.apiUrl}/auth/refresh`, { accessToken, refreshToken })
+    .pipe(
+      switchMap(response => {
+        const newAccess = response?.accessToken;
+        if (!response?.success || !newAccess) {
+          return throwError(() => new Error(response?.message || 'Refresh response missing token'));
+        }
+        tokenStorage.saveTokens(newAccess, response.refreshToken ?? refreshToken);
+        return [newAccess];
+      }),
+      finalize(() => {
+        refreshInFlight$ = null;
+      }),
+      shareReplay(1)
+    );
+
+  return refreshInFlight$;
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const tokenStorage = inject(TokenStorageService);
   const router = inject(Router);
   const http = inject(HttpClient);
 
-  // Skip non-API requests and public auth routes
   if (!isApiUrl(req.url) || isPublicEndpoint(req.url)) {
     return next(req);
   }
@@ -54,56 +88,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       const refreshToken = tokenStorage.getRefreshToken();
-      const currentAccess = tokenStorage.getAccessToken();
-
-      if (!refreshToken || !currentAccess) {
+      if (!refreshToken) {
         tokenStorage.clear();
         router.navigate(['/auth/login']);
         return throwError(() => error);
       }
 
-      // If a refresh is already in progress, queue this request
-      if (isRefreshing) {
-        return refreshDone$.pipe(
-          filter((t): t is string => t !== null),
-          take(1),
-          switchMap(newToken => next(cloneWithToken(req, newToken)))
-        );
-      }
-
-      isRefreshing = true;
-      refreshDone$.next(null);
-
-      return http
-        .post<ApiResponse<AuthResponseDto>>(`${environment.apiUrl}/auth/refresh`, {
-          accessToken: currentAccess,
-          refreshToken: refreshToken
-        })
-        .pipe(
-          switchMap((response: ApiResponse<AuthResponseDto>) => {
-            isRefreshing = false;
-            const newAccess = response?.data?.accessToken;
-            const newRefresh = response?.data?.refreshToken ?? refreshToken;
-
-            if (!newAccess) {
-              tokenStorage.clear();
-              router.navigate(['/auth/login']);
-              return throwError(() => new Error('Refresh response missing token'));
-            }
-
-            tokenStorage.saveTokens(newAccess, newRefresh);
-            refreshDone$.next(newAccess);
-
-            return next(cloneWithToken(req, newAccess));
-          }),
-          catchError((refreshError) => {
-            isRefreshing = false;
-            refreshDone$.next(null);
-            tokenStorage.clear();
-            router.navigate(['/auth/login']);
-            return throwError(() => refreshError);
-          })
-        );
+      return refreshAccessToken(http, tokenStorage, refreshToken).pipe(
+        catchError(refreshError => {
+          tokenStorage.clear();
+          router.navigate(['/auth/login']);
+          return throwError(() => refreshError);
+        }),
+        switchMap(newToken => next(cloneWithToken(req, newToken)))
+      );
     })
   );
 };

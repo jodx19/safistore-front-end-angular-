@@ -2,20 +2,17 @@ import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { NotificationService } from '../services/notification.service';
-import { Router } from '@angular/router';
-import { ApiError } from '../api-client/api-client';
 
 /**
  * Error Interceptor
  *
- * Unwraps the backend ApiResponse envelope and maps error codes to
- * user-friendly messages via `NotificationService`.
+ * Normalises every backend error shape into one user-facing message:
+ *  - `ApiResponse` envelope: `{ success: false, error: { code, message, errors } }`
+ *  - ASP.NET ProblemDetails: `{ title, detail, status, errors: { field: [...] } }`
+ *  - Auth responses: `{ success: false, message, errors: [...] }`
  *
- * Backend error format:
- * {
- *   success: false,
- *   error: { code: "AUTH_FAILED" | "INTERNAL_ERROR" | ..., message: "...", errors: {...} }
- * }
+ * 401 is left to the auth interceptor's refresh flow. 403 shows an access-denied
+ * message instead of logging the user out.
  */
 
 const ERROR_CODE_MAP: Record<string, string> = {
@@ -31,44 +28,90 @@ const ERROR_CODE_MAP: Record<string, string> = {
   INTERNAL_ERROR: 'A server error occurred. Please try again later.',
   SERVICE_UNAVAILABLE: 'Service is temporarily unavailable. Please try again.',
   CONCURRENCY_CONFLICT: 'The data was modified by someone else. Please refresh.',
+  INSUFFICIENT_STOCK: 'One or more items are out of stock or exceed available quantity.',
+  PRODUCT_NOT_FOUND: 'This product is no longer available.',
+  INVALID_COUPON: 'This coupon code is not valid.',
+  COUPON_EXPIRED: 'This coupon code has expired.',
+  COUPON_INACTIVE: 'This coupon code is no longer active.',
+  COUPON_MIN_ORDER: 'Your order does not meet the minimum amount for this coupon.',
+  COUPON_USAGE_LIMIT: 'This coupon has reached its usage limit.',
+  COUPON_ALREADY_USED: 'You have already used this coupon.',
+  INVALID_ORDER_STATUS: 'This order can no longer be changed.',
+  ORDER_NOT_CANCELLABLE: 'This order can no longer be cancelled.',
 };
 
-function resolveErrorMessage(error: HttpErrorResponse): string {
-  // Unwrap API envelope error
-  const body = error.error;
-
-  if (body && !body.success && body.error) {
-    const apiError: ApiError = body.error;
-
-    // 1. Check our code map first
-    if (apiError.code && ERROR_CODE_MAP[apiError.code]) {
-      return ERROR_CODE_MAP[apiError.code];
-    }
-
-    // 2. Fall back to server message
-    if (apiError.message) {
-      return apiError.message;
+function firstValidationError(errors: any): string | null {
+  if (!errors) return null;
+  if (Array.isArray(errors)) {
+    const first = errors.find(e => typeof e === 'string' && e.trim().length > 0);
+    return first ?? null;
+  }
+  if (typeof errors === 'object') {
+    for (const value of Object.values(errors)) {
+      const found = firstValidationError(value);
+      if (found) return found;
     }
   }
+  return null;
+}
 
-  // Fallback: map by HTTP status
+export function resolveErrorMessage(error: HttpErrorResponse): string {
+  const body: any = error.error;
+
+  if (body && typeof body === 'object') {
+    // 1) ApiResponse envelope
+    if (body.error && typeof body.error === 'object' && !Array.isArray(body.error)) {
+      const apiError = body.error;
+      if (apiError.code && ERROR_CODE_MAP[apiError.code]) {
+        const detail = firstValidationError(apiError.errors);
+        return apiError.code === 'INSUFFICIENT_STOCK' && apiError.message
+          ? apiError.message
+          : (detail || ERROR_CODE_MAP[apiError.code]);
+      }
+      const detail = firstValidationError(apiError.errors);
+      if (detail) return detail;
+      if (apiError.message) return apiError.message;
+    }
+
+    // 2) Raw validation errors (ProblemDetails / ModelState)
+    const validationDetail = firstValidationError(body.errors);
+    if (validationDetail) return validationDetail;
+
+    // 3) ProblemDetails
+    if (typeof body.detail === 'string' && body.detail.trim()) return body.detail;
+    if (typeof body.title === 'string' && body.title.trim() && body.title !== 'One or more validation errors occurred.') {
+      return body.title;
+    }
+
+    // 4) Plain message (auth responses, ad-hoc payloads)
+    if (typeof body.message === 'string' && body.message.trim()) return body.message;
+  }
+
+  if (typeof body === 'string' && body.trim() && body.length < 300 && !body.trim().startsWith('<')) {
+    return body;
+  }
+
   switch (error.status) {
-    case 400: return body?.message || 'Bad request. Please check your input.';
+    case 0: return 'Network error. Please check your connection.';
+    case 400: return 'Bad request. Please check your input.';
     case 401: return 'Unauthorized. Please log in again.';
     case 403: return 'Access denied. You do not have permission.';
-    case 404: return body?.message || 'Resource not found.';
-    case 409: return body?.message || 'Conflict – the resource already exists.';
-    case 422: return body?.message || 'Unprocessable request.';
-    case 500: return 'Server error. Please try again later.';
+    case 404: return 'Resource not found.';
+    case 409: return 'Conflict — the resource already exists or was modified.';
+    case 422: return 'Unprocessable request.';
+    case 423: return 'Account temporarily locked. Please try again later.';
+    case 429: return 'Too many requests. Please slow down and try again shortly.';
+    case 500:
+    case 502:
+    case 504:
+      return 'Server error. Please try again later.';
     case 503: return 'Service unavailable. Please try again later.';
-    case 0: return 'Network error. Please check your connection.';
-    default: return body?.message || `Unexpected error (${error.status}).`;
+    default: return `Unexpected error (${error.status}).`;
   }
 }
 
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notification = inject(NotificationService);
-  const router = inject(Router);
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
@@ -77,15 +120,16 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
-      if (error.error instanceof ErrorEvent) {
-        // Client-side / network error
-        notification.showError(`Network error: ${error.error.message}`);
-      } else {
-        const message = resolveErrorMessage(error);
-        notification.showError(message);
+      // Silent endpoints: cart reload / wishlist sync already degrade gracefully.
+      const silent = req.headers.has('X-Silent-Error');
 
-        if (error.status === 403 && !router.url.includes('/auth/login')) {
-          router.navigate(['/auth/login']);
+      if (!silent) {
+        if (error.error instanceof ErrorEvent) {
+          notification.showError(`Network error: ${error.error.message}`);
+        } else if (error.status === 0) {
+          notification.showError(resolveErrorMessage(error));
+        } else {
+          notification.showError(resolveErrorMessage(error));
         }
       }
 

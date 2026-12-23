@@ -1,18 +1,17 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { RouterModule } from '@angular/router';
+import { Subject, takeUntil } from 'rxjs';
 import { ProductGridComponent } from '../../../../components/product/product-grid/product-grid.component';
-import { getFeaturedProducts } from '../../../../data/mock-data';
-import { Product } from '../../../../services/product';
-import { CartService } from '../../../../services/cart';
-import { WishlistService } from '../../../../services/wishlist.service';
+import { Product, ProductService, normalizeProduct } from '../../../../services/product';
 
 @Component({
   selector: 'app-featured-products',
   standalone: true,
-  imports: [ProductGridComponent],
+  imports: [ProductGridComponent, RouterModule],
   template: `
     <section class="py-24 px-6 overflow-hidden">
       <div class="max-w-[1200px] mx-auto">
-        
+
         <div class="mb-16 text-center">
           <span class="block text-[11px] font-semibold text-accent-purple tracking-[0.3em] uppercase mb-4">
             CURATED SELECTION
@@ -21,17 +20,24 @@ import { WishlistService } from '../../../../services/wishlist.service';
             Featured Products
           </h2>
           <p class="text-text-secondary max-w-2xl mx-auto">
-            Discover our handpicked selection of premium tech products, chosen for their exceptional quality and innovative design.
+            Discover our latest arrivals, chosen for their quality, value and design.
           </p>
         </div>
 
-        <app-product-grid 
-          [products]="featuredProducts"
-          [columns]="4"
-          [showWishlist]="true"
-          [showQuickView]="true"
-          (onWishlistToggle)="onWishlistToggle($event)"
-        ></app-product-grid>
+        @if (error) {
+          <div class="card-glass p-10 text-center max-w-xl mx-auto">
+            <p class="text-text-secondary mb-4">{{ error }}</p>
+            <button type="button" class="btn-secondary" (click)="load()">Try again</button>
+          </div>
+        } @else {
+          <app-product-grid
+            [products]="featuredProducts"
+            [loading]="loading"
+            [columns]="4"
+            [showWishlist]="true"
+            [showQuickView]="true"
+          ></app-product-grid>
+        }
 
         <div class="text-center mt-12">
           <a routerLink="/products" class="btn-secondary">
@@ -41,46 +47,43 @@ import { WishlistService } from '../../../../services/wishlist.service';
 
       </div>
     </section>
-  `
+  `,
 })
-export class FeaturedProductsComponent {
+export class FeaturedProductsComponent implements OnInit, OnDestroy {
   featuredProducts: Product[] = [];
+  loading = true;
+  error = '';
 
-  constructor(
-    private cartService: CartService,
-    private wishlistService: WishlistService
-  ) {
-    const mockProducts = getFeaturedProducts().slice(0, 8);
-    this.featuredProducts = mockProducts.map(p => ({
-      id: p.id,
-      title: p.title || p.name,
-      name: p.name || p.title,
-      description: p.description,
-      price: p.price,
-      stock: p.stock,
-      categoryName: p.category,
-      category: p.category,
-      imageUrl: p.thumbnail || p.images?.[0],
-      image: p.thumbnail || p.images?.[0],
-      thumbnail: p.thumbnail || p.images?.[0],
-      rating: p.rating,
-      categoryId: 0,
-      brand: p.brand,
-      isNew: !!p.isNew,
-      isFeatured: !!p.isFeatured,
-      isSale: !!p.isSale,
-      comparePrice: p.comparePrice,
-      shortDescription: p.shortDescription,
-      images: p.images,
-      reviewCount: p.reviewCount || 0,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      tags: [],
-      specifications: {}
-    }));
+  private destroy$ = new Subject<void>();
+
+  constructor(private productService: ProductService) {}
+
+  ngOnInit(): void {
+    this.load();
   }
 
-  onWishlistToggle(product: Product): void {
-    // Wishlist toggle is handled by the service
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.error = '';
+    this.productService
+      .getAllProducts({ page: 1, pageSize: 8, sort: 'newest' })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          const items = res?.data?.products ?? [];
+          this.featuredProducts = items.map(normalizeProduct);
+          this.loading = false;
+        },
+        error: () => {
+          this.featuredProducts = [];
+          this.error = 'Unable to load featured products right now.';
+          this.loading = false;
+        },
+      });
   }
 }
