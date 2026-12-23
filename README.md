@@ -1,4 +1,26 @@
-# SafiStore — Frontend
+<p align="center">
+  <img src="https://img.shields.io/badge/Angular_20-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular 20" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/NSwag-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt="NSwag" />
+  <img src="https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel" />
+</p>
+
+<h1 align="center">🛍️ SafiStore — Frontend</h1>
+
+<p align="center">
+  <strong>Angular e-commerce frontend with a storefront, checkout flow and admin panel</strong>
+  <br />
+  Angular 20 · Tailwind CSS · NSwag · Vercel
+</p>
+
+<p align="center">
+  <a href="https://safistore.vercel.app" target="_blank">🌐 Live Demo</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/jodx19/SafiStore-Backend-API" target="_blank">📦 Backend API</a>
+</p>
+
+---
 
 Angular 20 storefront and admin console for the SafiStore e-commerce API. The UI is a dark glassmorphism storefront built on a small token-based design system, with real server-backed catalog, cart, checkout, orders, reviews, wishlist, and admin workflows. No mock business data is shipped in the pages.
 
