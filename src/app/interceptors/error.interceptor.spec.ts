@@ -63,6 +63,35 @@ describe('resolveErrorMessage', () => {
     );
   });
 
+  it('reads the nested AuthResponse message wrapped by the API result filter', () => {
+    const msg = resolveErrorMessage(
+      httpError(401, {
+        success: false,
+        error: {
+          code: 'REQUEST_FAILED',
+          message: 'An error occurred',
+          errors: { success: false, message: 'Invalid email or password', errors: [] },
+        },
+        timestamp: '2026-12-25T14:13:40Z',
+      })
+    );
+    expect(msg).toBe('Invalid email or password');
+  });
+
+  it('reads the nested AuthResponse message on registration conflicts', () => {
+    const msg = resolveErrorMessage(
+      httpError(409, {
+        success: false,
+        error: {
+          code: 'REQUEST_FAILED',
+          message: 'An error occurred',
+          errors: { success: false, message: 'Email already registered', errors: ['Email is already in use'] },
+        },
+      })
+    );
+    expect(msg).toBe('Email already registered');
+  });
+
   it('reads plain string bodies and ignores HTML error pages', () => {
     expect(resolveErrorMessage(httpError(400, 'Plain failure'))).toBe('Plain failure');
     expect(resolveErrorMessage(httpError(502, '<html><body>Bad gateway</body></html>'))).toBe('Server error. Please try again later.');

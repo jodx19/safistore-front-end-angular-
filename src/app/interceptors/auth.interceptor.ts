@@ -4,14 +4,16 @@ import { catchError, switchMap, throwError, Observable, finalize, shareReplay } 
 import { TokenStorageService } from '../services/token-storage.service';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
-import { AuthResponseDto } from '../api-client/api-client';
+import { AuthResponseDto, normalizeAuthResponse } from '../api-client/api-client';
+import { map } from 'rxjs';
 
 /**
  * Auth Interceptor (functional)
  *
  * 1. Attaches `Authorization: Bearer <token>` to API requests.
- * 2. On 401: performs a single-flight refresh (`POST /auth/refresh`, returning a
- *    raw `AuthResponse` — tokens are top-level, not wrapped in `data`).
+ * 2. On 401: performs a single-flight refresh (`POST /auth/refresh`). The live API
+ *    wraps the refresh response in `ApiResponse.data`, so it is normalised back to
+ *    the flat `AuthResponseDto` shape before reading tokens.
  * 3. Concurrent 401s share the same refresh request.
  * 4. On refresh failure: clears the session and redirects to /auth/login.
  */
@@ -50,14 +52,19 @@ function refreshAccessToken(
   const accessToken = tokenStorage.getAccessToken() ?? '';
 
   refreshInFlight$ = http
-    .post<AuthResponseDto>(`${environment.apiUrl}/auth/refresh`, { accessToken, refreshToken })
+    .post<AuthResponseDto | { data: AuthResponseDto }>(`${environment.apiUrl}/auth/refresh`, { accessToken, refreshToken })
     .pipe(
+      map(normalizeAuthResponse),
       switchMap(response => {
         const newAccess = response?.accessToken;
         if (!response?.success || !newAccess) {
           return throwError(() => new Error(response?.message || 'Refresh response missing token'));
         }
         tokenStorage.saveTokens(newAccess, response.refreshToken ?? refreshToken);
+        const storedUser = tokenStorage.getUser();
+        if (storedUser && response.accessTokenExpiry) {
+          tokenStorage.saveUser({ ...storedUser, expiresAt: response.accessTokenExpiry });
+        }
         return [newAccess];
       }),
       finalize(() => {

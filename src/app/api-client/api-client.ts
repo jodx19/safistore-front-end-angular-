@@ -8,7 +8,7 @@
 
 import { Injectable, InjectionToken } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
@@ -91,6 +91,43 @@ export interface UserDto {
 export interface RefreshTokenRequestDto {
   accessToken: string;
   refreshToken: string;
+}
+
+/**
+ * The live API wraps auth endpoints in the shared `ApiResponse` envelope
+ * (`{ success, data: AuthResponse, message, timestamp }`), while older builds
+ * returned the `AuthResponse` flat. Normalise both shapes to `AuthResponseDto`
+ * so callers always see tokens/user at the top level.
+ */
+export function normalizeAuthResponse(raw: any): AuthResponseDto {
+  if (!raw || typeof raw !== 'object') {
+    return raw as AuthResponseDto;
+  }
+
+  const isEnvelope =
+    raw.data &&
+    typeof raw.data === 'object' &&
+    !Array.isArray(raw.data) &&
+    raw.accessToken === undefined &&
+    raw.refreshToken === undefined &&
+    raw.user === undefined;
+
+  if (!isEnvelope) {
+    return raw as AuthResponseDto;
+  }
+
+  const inner = raw.data as Partial<AuthResponseDto>;
+  const ok = raw.success !== false && inner.success !== false;
+
+  return {
+    success: ok,
+    message: inner.message || raw.message || '',
+    accessToken: inner.accessToken,
+    refreshToken: inner.refreshToken,
+    accessTokenExpiry: inner.accessTokenExpiry,
+    user: inner.user,
+    errors: inner.errors,
+  };
 }
 
 export interface UpdateProfileDto {
@@ -527,7 +564,7 @@ export class ApiClientBase {
 }
 
 // ---------------------------------------------------------------------------
-// Auth Client — endpoints return a raw AuthResponse (not wrapped in ApiResponse)
+// Auth Client — normalises the live ApiResponse envelope back to AuthResponseDto
 // ---------------------------------------------------------------------------
 
 @Injectable({ providedIn: 'root' })
@@ -535,39 +572,55 @@ export class AuthClient extends ApiClientBase {
   constructor(http: HttpClient) { super(http); }
 
   register(dto: RegisterRequestDto): Observable<AuthResponseDto> {
-    return this.postJson<AuthResponseDto>('/auth/register', dto);
+    return this.postJson<AuthResponseDto | ApiResponse<AuthResponseDto>>('/auth/register', dto)
+      .pipe(map(normalizeAuthResponse));
   }
 
   login(dto: LoginRequestDto): Observable<AuthResponseDto> {
-    return this.postJson<AuthResponseDto>('/auth/login', dto);
+    return this.postJson<AuthResponseDto | ApiResponse<AuthResponseDto>>('/auth/login', dto)
+      .pipe(map(normalizeAuthResponse));
   }
 
   refreshToken(dto: RefreshTokenRequestDto): Observable<AuthResponseDto> {
-    return this.postJson<AuthResponseDto>('/auth/refresh', dto);
+    return this.postJson<AuthResponseDto | ApiResponse<AuthResponseDto>>('/auth/refresh', dto)
+      .pipe(map(normalizeAuthResponse));
   }
 
   logout(): Observable<AuthResponseDto> {
-    return this.postJson<AuthResponseDto>('/auth/logout', {});
+    return this.postJson<AuthResponseDto | ApiResponse<AuthResponseDto>>('/auth/logout', {})
+      .pipe(map(normalizeAuthResponse));
   }
 
   forgotPassword(email: string): Observable<AuthResponseDto> {
-    return this.postJson<AuthResponseDto>('/auth/forgot-password', { email });
+    return this.postJson<AuthResponseDto | ApiResponse<AuthResponseDto>>('/auth/forgot-password', { email })
+      .pipe(map(normalizeAuthResponse));
   }
 
   resetPassword(dto: { email: string; token: string; newPassword: string; confirmPassword: string }): Observable<AuthResponseDto> {
-    return this.postJson<AuthResponseDto>('/auth/reset-password', dto);
+    return this.postJson<AuthResponseDto | ApiResponse<AuthResponseDto>>('/auth/reset-password', dto)
+      .pipe(map(normalizeAuthResponse));
   }
 
   changePassword(dto: { currentPassword: string; newPassword: string; confirmPassword: string }): Observable<AuthResponseDto> {
-    return this.postJson<AuthResponseDto>('/auth/change-password', dto);
+    return this.postJson<AuthResponseDto | ApiResponse<AuthResponseDto>>('/auth/change-password', dto)
+      .pipe(map(normalizeAuthResponse));
   }
 
   updateProfile(dto: UpdateProfileDto): Observable<AuthResponseDto> {
-    return this.putJson<AuthResponseDto>('/auth/profile', dto);
+    return this.putJson<AuthResponseDto | ApiResponse<AuthResponseDto>>('/auth/profile', dto)
+      .pipe(map(normalizeAuthResponse));
   }
 
   me(): Observable<UserDto> {
-    return this.getJson<UserDto>('/auth/me');
+    return this.getJson<UserDto | ApiResponse<UserDto>>('/auth/me').pipe(
+      map(response => {
+        if (response && typeof response === 'object' && 'data' in response) {
+          const envelope = response as ApiResponse<UserDto>;
+          if (envelope.data) return envelope.data;
+        }
+        return response as UserDto;
+      })
+    );
   }
 }
 

@@ -12,10 +12,12 @@ export class AuthGuard {
     const user = this.authService.getCurrentUser();
     
     if (this.authService.isAuthenticated() && user) {
-      // Check if token is expired
+      // An expired access token is recoverable when a refresh token exists —
+      // authInterceptor will refresh it on the next API call.
       if (user.expiresAt) {
         const expiryDate = new Date(user.expiresAt);
-        if (expiryDate <= new Date()) {
+        const hasRefreshToken = !!this.authService.getRefreshToken();
+        if (!Number.isNaN(expiryDate.getTime()) && expiryDate <= new Date() && !hasRefreshToken) {
           this.authService.logout();
           return false;
         }

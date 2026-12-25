@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, AbstractControl } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { resolveErrorMessage } from '../interceptors/error.interceptor';
 import { LoginRequestDto, RegisterRequestDto } from '../api-client/api-client';
 
 @Component({
@@ -36,7 +37,7 @@ export class AuthComponent implements OnInit {
   ngOnInit() {
     // Redirect if already logged in
     if (this.authService.isAuthenticated()) {
-      this.router.navigate(['/']);
+      this.router.navigate([this.postAuthRedirectUrl()]);
       return;
     }
 
@@ -135,14 +136,14 @@ export class AuthComponent implements OnInit {
       next: (response) => {
         this.isLoginLoading = false;
         if (response.success) {
-          this.router.navigate(['/']);
+          this.router.navigate([this.postAuthRedirectUrl()]);
         } else {
           this.loginError = response.message || 'Login failed. Please try again.';
         }
       },
       error: (err) => {
         this.isLoginLoading = false;
-        this.loginError = err?.error?.message || err?.message || 'Login failed. Please check your credentials.';
+        this.loginError = resolveErrorMessage(err) || 'Login failed. Please check your credentials.';
       }
     });
   }
@@ -170,15 +171,19 @@ export class AuthComponent implements OnInit {
       next: (response) => {
         this.isRegLoading = false;
         if (response.success) {
-          this.router.navigate(['/']);
+          this.router.navigate([this.postAuthRedirectUrl()]);
         } else {
           this.registerError = response.message || 'Registration failed. Please try again.';
         }
       },
       error: (err) => {
         this.isRegLoading = false;
-        this.registerError = err?.error?.message || err?.message || 'Registration failed. Please try again.';
+        this.registerError = resolveErrorMessage(err) || 'Registration failed. Please try again.';
       }
     });
+  }
+
+  private postAuthRedirectUrl(): string {
+    return this.authService.isAdmin() ? '/admin/dashboard' : '/';
   }
 }

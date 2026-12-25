@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
-import { AuthClient, ApiResponse, AuthResponseDto, LoginRequestDto, RegisterRequestDto, RefreshTokenRequestDto } from '../api-client/api-client';
+import { AuthClient, AuthResponseDto, LoginRequestDto, RegisterRequestDto, RefreshTokenRequestDto } from '../api-client/api-client';
 import { TokenStorageService } from './token-storage.service';
 import { NotificationService } from './notification.service';
 
@@ -126,11 +126,21 @@ export class AuthService {
         email: data.user.email,
         firstName: data.user.firstName,
         lastName: data.user.lastName,
-        role: data.user.roles[0] || 'Customer',
+        role: data.user.roles?.[0] || 'Customer',
         expiresAt: data.accessTokenExpiry
       };
       this.tokenStorage.saveUser(user);
       this._currentUser$.next(user);
+      return;
+    }
+
+    // Refresh responses carry new tokens but no user payload: keep the profile
+    // and update the access-token expiry so guarded routes stay valid.
+    const existing = this.tokenStorage.getUser() as CurrentUser | null;
+    if (existing && data.accessTokenExpiry) {
+      const updated: CurrentUser = { ...existing, expiresAt: data.accessTokenExpiry };
+      this.tokenStorage.saveUser(updated);
+      this._currentUser$.next(updated);
     }
   }
 

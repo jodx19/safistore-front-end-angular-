@@ -8,6 +8,7 @@ import { NotificationService } from '../services/notification.service';
  *
  * Normalises every backend error shape into one user-facing message:
  *  - `ApiResponse` envelope: `{ success: false, error: { code, message, errors } }`
+ *    (including the nested AuthResponse inside `error.errors` for failed auth calls)
  *  - ASP.NET ProblemDetails: `{ title, detail, status, errors: { field: [...] } }`
  *  - Auth responses: `{ success: false, message, errors: [...] }`
  *
@@ -42,11 +43,24 @@ const ERROR_CODE_MAP: Record<string, string> = {
 
 function firstValidationError(errors: any): string | null {
   if (!errors) return null;
+  if (typeof errors === 'string') {
+    const trimmed = errors.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
   if (Array.isArray(errors)) {
-    const first = errors.find(e => typeof e === 'string' && e.trim().length > 0);
-    return first ?? null;
+    for (const entry of errors) {
+      const found = firstValidationError(entry);
+      if (found) return found;
+    }
+    return null;
   }
   if (typeof errors === 'object') {
+    // The API filter wraps failed auth operations as:
+    // { success:false, error:{ code:'REQUEST_FAILED', message:'An error occurred', errors:{ success:false, message:'Invalid email or password', errors:[] } } }
+    // Prefer the nested AuthResponse message so the real reason is shown.
+    if (typeof errors.message === 'string' && errors.message.trim()) {
+      return errors.message.trim();
+    }
     for (const value of Object.values(errors)) {
       const found = firstValidationError(value);
       if (found) return found;

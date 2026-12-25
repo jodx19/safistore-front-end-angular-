@@ -85,6 +85,44 @@ describe('authInterceptor', () => {
     expect(tokenStorage.getRefreshToken()).toBe('new-refresh');
   });
 
+  it('handles a wrapped ApiResponse refresh response and updates the stored expiry', () => {
+    tokenStorage.saveUser({
+      userId: '4',
+      email: 'admin@safistore.com',
+      firstName: 'admin',
+      lastName: 'store',
+      role: 'Admin',
+      expiresAt: '2000-01-01T00:00:00Z',
+    });
+
+    http.get(`${environment.apiUrl}/orders`).subscribe();
+    httpMock
+      .expectOne(`${environment.apiUrl}/orders`)
+      .flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    const refresh = httpMock.expectOne(`${environment.apiUrl}/auth/refresh`);
+    refresh.flush({
+      success: true,
+      data: {
+        success: true,
+        message: 'Token refreshed',
+        accessToken: 'wrapped-access',
+        refreshToken: 'wrapped-refresh',
+        accessTokenExpiry: '2099-01-01T00:00:00Z',
+      },
+      message: 'Operation successful',
+      timestamp: '2026-12-25T14:00:00Z',
+    });
+
+    const retried = httpMock.expectOne(`${environment.apiUrl}/orders`);
+    expect(retried.request.headers.get('Authorization')).toBe('Bearer wrapped-access');
+    retried.flush({ success: true, data: [] });
+
+    expect(tokenStorage.getAccessToken()).toBe('wrapped-access');
+    expect(tokenStorage.getRefreshToken()).toBe('wrapped-refresh');
+    expect(tokenStorage.getUser().expiresAt).toBe('2099-01-01T00:00:00Z');
+  });
+
   it('shares a single refresh request across concurrent 401s', () => {
     http.get(`${environment.apiUrl}/orders`).subscribe();
     http.get(`${environment.apiUrl}/wishlist`).subscribe();
