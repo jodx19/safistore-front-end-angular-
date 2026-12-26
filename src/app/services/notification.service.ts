@@ -53,14 +53,23 @@ export class NotificationService {
    * Internal method to show a notification
    */
   private show(message: string, type: Notification['type'], duration: number): void {
+    const trimmed = `${message ?? ''}`.trim();
+    if (!trimmed) return;
+
+    const currentNotifications = this.notificationsSubject.value;
+    // Interceptors (e.g. HTTP error interceptor) and calling components often report
+    // the same failure; keep one visible toast for an identical active message/type.
+    if (currentNotifications.some(n => n.type === type && n.message === trimmed)) {
+      return;
+    }
+
     const notification: Notification = {
       id: ++this.notificationIdCounter,
-      message,
+      message: trimmed,
       type,
       duration
     };
 
-    const currentNotifications = this.notificationsSubject.value;
     this.notificationsSubject.next([...currentNotifications, notification]);
 
     // Auto-remove notification after duration

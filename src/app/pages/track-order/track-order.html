@@ -117,7 +117,7 @@
             <div class="rounded-2xl bg-white/[0.03] border border-white/[0.06] p-4">
               <p class="text-[11px] font-bold text-text-secondary uppercase tracking-wider mb-1.5">Delivery & payment</p>
               <p class="text-sm text-white capitalize">{{ order.shippingMethod || 'standard' }} delivery</p>
-              <p class="text-sm text-text-secondary capitalize">{{ (order.paymentMethod || 'cod').replace('_', ' ') }}</p>
+              <p class="text-sm text-text-secondary capitalize">{{ (order.paymentMethod || 'cod').split('_').join(' ') }}</p>
               <p class="text-sm text-text-secondary mt-2">
                 Tracking number:
                 <span class="text-white font-mono">{{ order.trackingNumber || 'Not assigned yet' }}</span>
