@@ -84,8 +84,36 @@ export interface UserDto {
   lastName: string;
   email: string;
   avatarUrl?: string;
-  roles: string[];
+  /** Auth endpoints return an array of roles. */
+  roles?: string[];
+  /** Admin user listings return a single role string (legacy/alternate shape). */
+  role?: string;
+  isActive?: boolean;
   createdAt?: string;
+}
+
+/**
+ * Reads roles from either shape returned by the API: auth responses use
+ * `roles: string[]`, while admin listings use `role: string`.
+ */
+export function getUserRoles(user: Pick<UserDto, 'roles' | 'role'> | null | undefined): string[] {
+  if (!user) return [];
+  const source = Array.isArray(user.roles) && user.roles.length
+    ? user.roles
+    : typeof user.role === 'string' && user.role.trim()
+      ? [user.role]
+      : [];
+  return Array.from(new Set(source.map(role => `${role ?? ''}`.trim()).filter(Boolean)));
+}
+
+/** Maps the legacy seeded `confirmed` order status onto the canonical `Pending`. */
+export function normalizeOrderStatus(status?: string | null): string {
+  const trimmed = `${status ?? ''}`.trim();
+  if (!trimmed) return '';
+  if (trimmed.toLowerCase() === 'confirmed') return 'Pending';
+  const canonical = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
+    .find(s => s.toLowerCase() === trimmed.toLowerCase());
+  return canonical ?? trimmed;
 }
 
 export interface RefreshTokenRequestDto {
@@ -878,12 +906,44 @@ export interface NotificationDto {
   createdAt: string;
 }
 
+export interface NormalizedNotificationList {
+  success: boolean;
+  data: NotificationDto[];
+  unreadCount: number;
+}
+
+/**
+ * The live API wraps the list as `{ success, data: { notifications, unreadCount } }`,
+ * while older builds returned `{ success, data: NotificationDto[], unreadCount }`.
+ * Normalise both shapes so consumers always get `data` as the array.
+ */
+export function normalizeNotificationList(raw: any): NormalizedNotificationList {
+  if (!raw || typeof raw !== 'object') {
+    return { success: false, data: [], unreadCount: 0 };
+  }
+
+  const data = raw.data;
+  const nested = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+  const list: NotificationDto[] = Array.isArray(data)
+    ? data
+    : Array.isArray(nested?.notifications)
+      ? nested!.notifications
+      : [];
+
+  const declared = Number(nested?.unreadCount ?? raw.unreadCount);
+  const unreadCount = Number.isFinite(declared)
+    ? declared
+    : list.filter(n => !n?.isRead).length;
+
+  return { success: raw.success !== false, data: list, unreadCount };
+}
+
 @Injectable({ providedIn: 'root' })
 export class NotificationClient extends ApiClientBase {
   constructor(http: HttpClient) { super(http); }
 
-  getNotifications(): Observable<{ success: boolean; data: NotificationDto[]; unreadCount: number }> {
-    return this.getJson<{ success: boolean; data: NotificationDto[]; unreadCount: number }>('/notifications');
+  getNotifications(): Observable<NormalizedNotificationList> {
+    return this.getJson<any>('/notifications').pipe(map(normalizeNotificationList));
   }
 
   markAsRead(id: number): Observable<{ success: boolean }> {

@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
-import { OrderClient, CreateOrderDto, OrderDto, OrderLineDto } from '../api-client/api-client';
+import { OrderClient, CreateOrderDto, OrderDto, OrderLineDto, normalizeOrderStatus } from '../api-client/api-client';
 
 export interface OrderLine {
   productId: number;
@@ -78,7 +78,7 @@ export function mapOrder(dto: OrderDto): Order {
     shippingMethod: dto.shippingMethod,
     paymentMethod: dto.paymentMethod,
     trackingNumber: dto.trackingNumber,
-    status: dto.status ?? 'Pending',
+    status: normalizeOrderStatus(dto.status) || 'Pending',
     shippingAddress: dto.shippingAddress,
     city: dto.city,
     country: dto.country,

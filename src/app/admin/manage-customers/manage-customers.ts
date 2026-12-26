@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { Subject, forkJoin, of, takeUntil, catchError, map } from 'rxjs';
 import { AdminLayoutComponent } from '../admin-layout/admin-layout';
-import { AdminClient, OrderClient, OrderDto, UserDto } from '../../api-client/api-client';
+import { AdminClient, OrderClient, OrderDto, UserDto, getUserRoles } from '../../api-client/api-client';
 import { AuthService } from '../../services/auth.service';
 import { NotificationService } from '../../services/notification.service';
 
@@ -68,6 +68,7 @@ export class ManageCustomersComponent implements OnInit, OnDestroy {
         next: ({ users, orders }) => {
           const list: UserDto[] = users?.data?.users ?? [];
           this.customers = list
+            .map(u => ({ ...u, roles: getUserRoles(u) }))
             .filter(u => (u.roles ?? []).some(r => r.toLowerCase() === 'customer'))
             .map(u => this.toRow(u, orders ?? []));
           this.loading = false;

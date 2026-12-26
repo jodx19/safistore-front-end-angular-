@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
+import { resolveErrorMessage } from '../../interceptors/error.interceptor';
 import { NotificationService } from '../../services/notification.service';
 import {
   AddressClient,
@@ -186,7 +187,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
         error: err => {
           this.isSavingAddress = false;
           this.notificationService.showError(
-            err?.error?.error?.message || err?.error?.message || 'Could not save the address.'
+            resolveErrorMessage(err) || 'Could not save the address.'
           );
         },
       });
@@ -206,7 +207,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
         error: err => {
           this.addressActionId = null;
           this.notificationService.showError(
-            err?.error?.error?.message || err?.error?.message || 'Could not update the default address.'
+            resolveErrorMessage(err) || 'Could not update the default address.'
           );
         },
       });
@@ -228,7 +229,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
         error: err => {
           this.addressActionId = null;
           this.notificationService.showError(
-            err?.error?.error?.message || err?.error?.message || 'Could not delete the address.'
+            resolveErrorMessage(err) || 'Could not delete the address.'
           );
         },
       });
@@ -266,12 +267,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
         },
         error: error => {
           this.isUpdating = false;
-          const message =
-            error?.error?.errors?.[0] ||
-            error?.error?.message ||
-            error?.error?.error?.message ||
-            'Failed to update profile.';
-          this.notificationService.showError(message);
+          this.notificationService.showError(resolveErrorMessage(error) || 'Failed to update profile.');
         },
       });
   }
@@ -300,12 +296,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
         },
         error: error => {
           this.isChangingPassword = false;
-          const message =
-            error?.error?.errors?.[0] ||
-            error?.error?.message ||
-            error?.error?.error?.message ||
-            'Failed to change password.';
-          this.notificationService.showError(message);
+          this.notificationService.showError(resolveErrorMessage(error) || 'Failed to change password.');
         },
       });
   }

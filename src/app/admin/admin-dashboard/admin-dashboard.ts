@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { AdminLayoutComponent } from '../admin-layout/admin-layout';
-import { AdminClient, AdminDashboardSummaryDto, OrderDto } from '../../api-client/api-client';
+import { AdminClient, AdminDashboardSummaryDto, OrderDto, StatusCountDto, normalizeOrderStatus } from '../../api-client/api-client';
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -64,17 +64,30 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
             this.error = 'No summary data returned.';
             return;
           }
-          this.summary = s;
+          // Defensive normalisation: merge any legacy `confirmed` orders into Pending.
+          const counts = new Map<string, number>();
+          for (const item of s.ordersByStatus ?? []) {
+            const status = normalizeOrderStatus(item.status) || item.status;
+            counts.set(status, (counts.get(status) ?? 0) + item.count);
+          }
+          const ordersByStatus: StatusCountDto[] = Array.from(counts, ([status, count]) => ({ status, count }))
+            .sort((a, b) => b.count - a.count);
+          const recentOrders = (s.recentOrders ?? []).map(o => ({
+            ...o,
+            status: normalizeOrderStatus(o.status),
+          }));
+
+          this.summary = { ...s, ordersByStatus, recentOrders };
           this.stats = {
             totalOrders: s.totalOrders,
             totalRevenue: s.totalRevenue,
             totalProducts: s.totalProducts,
-            pendingOrders: s.pendingOrders,
+            pendingOrders: ordersByStatus.find(x => x.status === 'Pending')?.count ?? s.pendingOrders,
             totalCustomers: s.totalCustomers,
             lowStockCount: s.lowStockCount,
             averageOrderValue: s.averageOrderValue,
           };
-          this.recentOrders = s.recentOrders ?? [];
+          this.recentOrders = recentOrders;
         },
         error: () => {
           this.loading = false;

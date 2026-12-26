@@ -5,12 +5,14 @@ import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { NotificationService } from '../../services/notification.service';
-import { OrderClient, OrderDto } from '../../api-client/api-client';
+import { OrderClient, OrderDto, normalizeOrderStatus } from '../../api-client/api-client';
 import { AdminLayoutComponent } from '../admin-layout/admin-layout';
 
 /** Mirrors the backend OrderStatuses lifecycle. */
 const TRANSITIONS: Record<string, string[]> = {
   pending: ['pending', 'processing', 'shipped', 'cancelled'],
+  // Legacy seeded status, treated as Pending.
+  confirmed: ['pending', 'processing', 'shipped', 'cancelled'],
   processing: ['processing', 'shipped', 'cancelled'],
   shipped: ['shipped', 'delivered'],
   delivered: ['delivered'],
@@ -77,7 +79,10 @@ export class ManageOrdersComponent implements OnInit, OnDestroy {
       .subscribe({
         next: resp => {
           const payload = resp?.data;
-          this.orders = payload?.orders ?? [];
+          this.orders = (payload?.orders ?? []).map(o => ({
+            ...o,
+            status: normalizeOrderStatus(o.status),
+          }));
           const pagination = payload?.pagination;
           this.total = pagination?.total ?? this.orders.length;
           this.totalPages = Math.max(1, pagination?.totalPages ?? 1);
@@ -157,7 +162,9 @@ export class ManageOrdersComponent implements OnInit, OnDestroy {
       .subscribe({
         next: resp => {
           this.updatingId = null;
-          const updated = resp?.data;
+          const updated = resp?.data
+            ? { ...resp.data, status: normalizeOrderStatus(resp.data.status) }
+            : undefined;
           if (updated) {
             this.orders = this.orders.map(o => (o.id === order.id ? updated : o));
           }

@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { NotificationService } from '../../services/notification.service';
-import { AdminClient, UserDto } from '../../api-client/api-client';
+import { AdminClient, UserDto, getUserRoles } from '../../api-client/api-client';
 import { AdminLayoutComponent } from '../admin-layout/admin-layout';
 
 @Component({
@@ -65,7 +65,9 @@ export class ManageAdminsComponent implements OnInit, OnDestroy {
       .subscribe({
         next: res => {
           const users: UserDto[] = res?.data?.users ?? [];
-          this.admins = users.filter(u => (u.roles ?? []).some(r => r.toLowerCase() === 'admin'));
+          this.admins = users
+            .map(u => ({ ...u, roles: getUserRoles(u) }))
+            .filter(u => (u.roles ?? []).some(r => r.toLowerCase() === 'admin'));
           this.loading = false;
         },
         error: err => {

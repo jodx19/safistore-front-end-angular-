@@ -1,4 +1,9 @@
-import { normalizeAuthResponse } from './api-client';
+import {
+  normalizeAuthResponse,
+  normalizeNotificationList,
+  normalizeOrderStatus,
+  getUserRoles,
+} from './api-client';
 
 describe('normalizeAuthResponse', () => {
   it('unwraps the live ApiResponse<AuthResponse> envelope', () => {
@@ -46,5 +51,83 @@ describe('normalizeAuthResponse', () => {
     expect(result.success).toBeFalse();
     expect(result.message).toBe('Registration failed');
     expect(result.errors).toEqual(['Email already registered']);
+  });
+});
+
+describe('normalizeNotificationList', () => {
+  const item = {
+    id: 3,
+    type: 'order_status',
+    message: 'Order #2 status updated to Processing',
+    relatedOrderId: 2,
+    isRead: false,
+    createdAt: '2026-12-25T14:30:00Z',
+  };
+
+  it('unwraps the live nested { data: { notifications, unreadCount } } shape', () => {
+    const result = normalizeNotificationList({
+      success: true,
+      data: { notifications: [item], unreadCount: 1 },
+      message: 'Notifications retrieved',
+    });
+    expect(result.success).toBeTrue();
+    expect(result.data).toEqual([item]);
+    expect(result.unreadCount).toBe(1);
+  });
+
+  it('keeps the flat legacy { data: [...], unreadCount } shape working', () => {
+    const result = normalizeNotificationList({ success: true, data: [item], unreadCount: 4 });
+    expect(result.data).toEqual([item]);
+    expect(result.unreadCount).toBe(4);
+  });
+
+  it('derives unreadCount from items when the server omits it', () => {
+    const read = { ...item, id: 4, isRead: true };
+    const result = normalizeNotificationList({ success: true, data: { notifications: [item, read] } });
+    expect(result.unreadCount).toBe(1);
+  });
+
+  it('handles an empty or malformed payload', () => {
+    expect(normalizeNotificationList(null)).toEqual({ success: false, data: [], unreadCount: 0 });
+    expect(normalizeNotificationList({ success: true, data: { notifications: [], unreadCount: 0 } }))
+      .toEqual({ success: true, data: [], unreadCount: 0 });
+  });
+});
+
+describe('getUserRoles', () => {
+  it('reads the auth roles array', () => {
+    expect(getUserRoles({ roles: ['Admin'] })).toEqual(['Admin']);
+  });
+
+  it('reads the admin-listing single role string', () => {
+    expect(getUserRoles({ role: 'Customer' })).toEqual(['Customer']);
+  });
+
+  it('ignores blank or missing roles', () => {
+    expect(getUserRoles({ role: '' })).toEqual([]);
+    expect(getUserRoles({ role: '  ' })).toEqual([]);
+    expect(getUserRoles({})).toEqual([]);
+    expect(getUserRoles(null)).toEqual([]);
+  });
+
+  it('prefers the roles array when both shapes are present', () => {
+    expect(getUserRoles({ roles: ['Admin', 'Admin'], role: 'Customer' })).toEqual(['Admin']);
+  });
+});
+
+describe('normalizeOrderStatus', () => {
+  it('maps the legacy confirmed status to Pending', () => {
+    expect(normalizeOrderStatus('confirmed')).toBe('Pending');
+    expect(normalizeOrderStatus('Confirmed')).toBe('Pending');
+  });
+
+  it('canonicalises casing for known statuses', () => {
+    expect(normalizeOrderStatus('processing')).toBe('Processing');
+    expect(normalizeOrderStatus('CANCELLED')).toBe('Cancelled');
+  });
+
+  it('returns an empty string for blank values', () => {
+    expect(normalizeOrderStatus(null)).toBe('');
+    expect(normalizeOrderStatus(undefined)).toBe('');
   });
 });
