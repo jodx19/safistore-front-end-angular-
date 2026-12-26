@@ -16,7 +16,7 @@ const TIMELINE = ['Pending', 'Processing', 'Shipped', 'Delivered'] as const;
   styleUrls: ['./track-order.css'],
 })
 export class TrackOrderComponent implements OnInit, OnDestroy {
-  orderIdInput = '';
+  orderIdInput: string | number = '';
   order: Order | null = null;
   loading = false;
   error = '';
@@ -50,11 +50,15 @@ export class TrackOrderComponent implements OnInit, OnDestroy {
   }
 
   trackOrder(): void {
-    const id = Number(this.orderIdInput);
-    if (!this.orderIdInput.trim() || !Number.isFinite(id) || id <= 0) {
+    // `<input type="number">` makes Angular's NumberValueAccessor write a number
+    // into the model (not a string), so coerce before validating/trimming.
+    const raw = `${this.orderIdInput ?? ''}`.trim();
+    const id = Number(raw);
+    if (!raw || !Number.isFinite(id) || id <= 0) {
       this.error = 'Enter a valid numeric order ID (for example 12).';
       return;
     }
+    this.orderIdInput = raw;
     this.loadOrder(id);
   }
 

@@ -56,8 +56,12 @@ function firstValidationError(errors: any): string | null {
   }
   if (typeof errors === 'object') {
     // The API filter wraps failed auth operations as:
-    // { success:false, error:{ code:'REQUEST_FAILED', message:'An error occurred', errors:{ success:false, message:'Invalid email or password', errors:[] } } }
-    // Prefer the nested AuthResponse message so the real reason is shown.
+    // { success:false, error:{ code:'REQUEST_FAILED', message:'An error occurred', errors:{ success:false, message:'Password change failed.', errors:['Incorrect password.'] } } }
+    // Prefer the concrete nested errors before the generic summary message.
+    if (Array.isArray(errors.errors) && errors.errors.length > 0) {
+      const nested = firstValidationError(errors.errors);
+      if (nested) return nested;
+    }
     if (typeof errors.message === 'string' && errors.message.trim()) {
       return errors.message.trim();
     }

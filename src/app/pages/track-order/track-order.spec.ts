@@ -117,6 +117,14 @@ describe('TrackOrderComponent', () => {
     expect(orderService.cancelOrder).not.toHaveBeenCalled();
   });
 
+  it('looks up a numeric id bound by input[type=number]', () => {
+    orderService.getOrderById.calls.reset();
+    component.orderIdInput = 3;
+    component.trackOrder();
+    expect(orderService.getOrderById).toHaveBeenCalledOnceWith(3);
+    expect(component.error).toBe('');
+  });
+
   it('rejects a non-numeric order id without calling the API', () => {
     component.orderIdInput = 'abc';
     component.trackOrder();

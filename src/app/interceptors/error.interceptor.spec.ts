@@ -89,7 +89,21 @@ describe('resolveErrorMessage', () => {
         },
       })
     );
-    expect(msg).toBe('Email already registered');
+    expect(msg).toBe('Email is already in use');
+  });
+
+  it('prefers the concrete nested error over a generic failure summary', () => {
+    const msg = resolveErrorMessage(
+      httpError(400, {
+        success: false,
+        error: {
+          code: 'REQUEST_FAILED',
+          message: 'An error occurred',
+          errors: { success: false, message: 'Password change failed.', errors: ['Incorrect password.'] },
+        },
+      })
+    );
+    expect(msg).toBe('Incorrect password.');
   });
 
   it('reads plain string bodies and ignores HTML error pages', () => {
